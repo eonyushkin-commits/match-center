@@ -178,4 +178,10 @@ test('уровень турнира: по справочнику сезона; �
   assert.equal(levelOf({ id: '1007-2026' }, 'wta'), undefined, 'есть справочник сезона, но турнира в нём нет — скрываем');
   assert.equal(levelOf({ id: '154-2026' }, 'atp'), 'Grand Slam');
   assert.equal(levelOf({ id: '7' }, 'atp'), null, 'номер без сезона — показываем без уровня');
+  assert.equal(levelOf({ id: '1055-2027' }, 'wta'), 'WTA 250', 'новый турнир в Маниле');
+  assert.equal(levelOf({ id: '889-2027' }, 'wta'), undefined, 'Ченнаи вне календаря WTA 2027');
+  assert.equal(levelOf({ id: '941-2027' }, 'atp'), 'ATP 250', 'новый номер турнира в Бостаде');
+  assert.equal(levelOf({ id: '865-2027' }, 'atp'), undefined, 'Next Gen ATP Finals вне справочника');
+  const wtaOnly = new Map([['2027', { wta: new Map() }]]);
+  assert.equal(levelOf({ id: '4-2027' }, 'atp', wtaOnly), null, 'календарь WTA не фильтрует ATP');
 });

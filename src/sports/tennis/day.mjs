@@ -11,16 +11,21 @@ export { ymdIn };
 const PLAYERS = JSON.parse(await readFile(new URL('./players.json', import.meta.url), 'utf8')); // id ESPN → [имя, фамилия]
 // Справочник уровней турниров по сезонам (tournaments.json, правится вручную раз в год):
 // сезон → тур → номер турнира ESPN → уровень. ESPN сам уровень не отдаёт, только признак Шлема.
-const SEASONS = new Map(Object.entries(JSON.parse(await readFile(new URL('./tournaments.json', import.meta.url), 'utf8')))
-  .map(([year, s]) => [year, { atp: new Map(s.atp.map((t) => [t.id, t.level])), wta: new Map(s.wta.map((t) => [t.id, t.level])) }]));
+const tournamentData = JSON.parse(await readFile(new URL('./tournaments.json', import.meta.url), 'utf8'));
+const SEASONS = new Map(Object.entries(tournamentData).map(([year, season]) => [
+  year,
+  Object.fromEntries(['atp', 'wta']
+    .filter((tour) => Object.hasOwn(season, tour))
+    .map((tour) => [tour, new Map(season[tour].map((t) => [t.id, t.level]))])),
+]));
 
-// Уровень турнира для разряда тура. Есть справочник сезона — показываем только турниры из него
+// Уровень турнира для разряда тура. Есть справочник для тура в этом сезоне — показываем только турниры из него
 // (Шлемы, итоговые, 1000/500/250), остальные (125, Next Gen, командные) — undefined, их прячем.
 // Справочника нет — показываем всё, что отдал ESPN, с меткой только у Шлема.
 export function levelOf(ev, tour, seasons = SEASONS) {
   const [num, year] = String(ev.id).split('-');
-  const season = seasons.get(year);
-  if (season) return season[tour].get(num);
+  const levels = seasons.get(year)?.[tour];
+  if (levels) return levels.get(num);
   return ev.major === true ? 'Grand Slam' : null;
 }
 

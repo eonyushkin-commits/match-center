@@ -187,23 +187,25 @@ app.whenReady().then(async () => {
     assert.ok(win.webContents.getURL().startsWith('http://127.0.0.1:'));
   });
 
-  await step('переключатель: футбол — расписание FotMob и эфиры футбольных каналов, свои настройки; обратно — теннис', async () => {
+  await step('переключатель: футбол — расписание ESPN и эфиры футбольных каналов, свои настройки; обратно — теннис', async () => {
     assert.deepEqual(await page(`[...document.querySelectorAll('#sports [data-sport]')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : ''))`), ['Теннис*', 'Футбол']);
     assert.equal(await page('document.title'), 'Матч-центр | Теннис');
     assert.ok(!fake.asked.includes('www.fotmob.com') && !fake.asked.includes('vk:englishaccent'), 'пока открыт теннис, футбол не спрашиваем');
     await click('#sports [data-sport="football"]');
-    await on(`document.querySelectorAll('[data-key^="m:"]').length === 3 && !!document.querySelector('[data-key="m:201"]')`, 'три футбольных матча');
+    await on(`document.querySelectorAll('[data-key^="m:"]').length === 4 && !!document.querySelector('[data-key="m:-201"]')`, 'три матча АПЛ и матч ФНЛ');
     assert.equal(await page('document.title'), 'Матч-центр | Футбол');
-    assert.equal(await page(`document.querySelector('[data-key="m:201"] .name').textContent`), 'Арсенал');
-    assert.deepEqual(await page(`[...document.querySelectorAll('[data-key="m:201"] .score')].map((n) => n.textContent)`), ['1', '0']);
-    assert.equal(await page(`document.querySelector('[data-key="m:201"] .when').textContent`), '31’');
-    assert.match(await page(`document.querySelector('[data-key="lg:47"] .lhead').textContent`), /Премьер-лига\s+11-й тур\s+Англия/);
-    assert.equal(await page(`document.querySelector('[data-key="lg:47"] .lhead .level').textContent`), '11-й тур');
+    assert.equal(await page(`document.querySelector('[data-key="m:-201"] .name').textContent`), 'Арсенал');
+    assert.deepEqual(await page(`[...document.querySelectorAll('[data-key="m:-201"] .score')].map((n) => n.textContent)`), ['1', '0']);
+    assert.equal(await page(`document.querySelector('[data-key="m:-201"] .when').textContent`), '31’');
+    assert.match(await page(`document.querySelector('[data-key="lg:47"] .lhead').textContent`), /Премьер-лига\s+Англия/);
+    assert.match(await page(`document.querySelector('[data-key="lg:338"] .lhead').textContent`), /ФНЛ\s+21-й тур\s+Россия/);
+    assert.deepEqual(await page(`[...document.querySelectorAll('[data-key="m:-1000000007324"] .score')].map((n) => n.textContent)`), ['2', '1']);
+    assert.ok(!fake.asked.includes('fotmob:day'), 'расписание встроенных турниров загружается без FotMob');
     assert.equal(await page(`document.querySelector('#q').placeholder`), 'Команда или турнир');
     // каналы футбола начинают читаться только сейчас: эфир появляется сам
-    await on(`!!document.querySelector('[data-key="live:201"] .stream[data-play]')`, 'эфир футбольного матча');
+    await on(`!!document.querySelector('[data-key="live:-201"] .stream[data-play]')`, 'эфир футбольного матча');
     assert.ok(fake.asked.includes('vk:englishaccent'));
-    assert.match(await page(`document.querySelector('#foot').textContent`), /счёт FotMob от \d\d:\d\d ·.*1 2 вид спорта/);
+    assert.match(await page(`document.querySelector('#foot').textContent`), /счёт ESPN \/ ФНЛ ТВ \/ FotMob от \d\d:\d\d ·.*1 2 вид спорта/);
     // настройки — футбольные: четыре канала, турниры, добавление по номеру с названием из справочника
     await click('#open-settings');
     assert.deepEqual(await page(`[...document.querySelectorAll('#settings h3')].map((h) => h.textContent)`),
@@ -216,8 +218,8 @@ app.whenReady().then(async () => {
     await on(`[...document.querySelectorAll('#settings input[name="league"]')].at(-1).closest('label').textContent.trim() === 'Лига Чемпионов'`, 'название турнира из справочника FotMob', 3000);
     await page(`document.querySelector('#settings').close(), true`);
     // звезда у команды сохраняется в футбольном разделе настроек и теннис не задевает
-    await click('[data-key="m:203"] .star');
-    await on(`document.querySelector('[data-key="m:203"]').classList.contains('fav')`, 'матч избранной команды отмечен');
+    await click('[data-key="m:-203"] .star');
+    await on(`document.querySelector('[data-key="m:-203"]').classList.contains('fav')`, 'матч избранной команды отмечен');
     const settingsFile = path.join(app.getPath('userData'), 'settings.json');
     await until('избранное записано в раздел футбола', () => {
       const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
@@ -260,7 +262,7 @@ app.whenReady().then(async () => {
       assert.match(report, new RegExp(`Версия: ${app.getVersion().replaceAll('.', '\\.')} \\(запуск из исходников\\)`));
       assert.match(report, /ESPN:\n {2}atp: последний успех \d{4}-/);
       assert.match(report, /ok {3}tennisprimesport: через api/);
-      assert.match(report, /=== Футбол ===[^=]*FotMob:\n[^=]*расписание: последний успех \d{4}-[^=]*VK: круг чтения завершён [^\n]* \(опрос остановлен\)/);
+      assert.match(report, /=== Футбол ===[^=]*ESPN \/ ФНЛ ТВ \/ FotMob:\n[^=]*ESPN · eng\.1: последний успех \d{4}-[^=]*ФНЛ ТВ: последний успех \d{4}-[^=]*VK: круг чтения завершён [^\n]* \(опрос остановлен\)/);
       const user = require('node:os').userInfo().username;
       if (user.length > 2) assert.ok(!report.toLowerCase().includes(user.toLowerCase()), 'в отчёте нет имени пользователя');
       await page(`document.body.click(), true`);
@@ -282,10 +284,10 @@ app.whenReady().then(async () => {
   await step('клик по уведомлению о матче другого вида спорта: окно переключается на него и открывает эфир', async () => {
     const { ymdIn } = await import('../../src/core/dates.mjs');
     assert.match(win.getTitle(), /^Матч-центр \| Теннис · v\d/);
-    win.webContents.send('open-match', { sport: 'football', date: ymdIn(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone), id: 201 });
+    win.webContents.send('open-match', { sport: 'football', date: ymdIn(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone), id: -201 });
     await until('окно эфира футбольного матча', () => players().some((w) => /oid=-5&id=1&/.test(w.webContents.getURL())));
     assert.equal(await page(`document.querySelector('#sports .on').textContent`), 'Футбол');
-    assert.ok(await page(`!!document.querySelector('[data-key="m:201"]')`));
+    assert.ok(await page(`!!document.querySelector('[data-key="m:-201"]')`));
     assert.match(win.getTitle(), /^Матч-центр \| Футбол · v\d/, 'в заголовке окна — открытый вид спорта и версия');
     await click('#sports [data-sport="tennis"]');
     await on(`!!document.querySelector('[data-key="m:101"]')`, 'обратно в теннис');
