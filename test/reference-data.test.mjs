@@ -14,7 +14,9 @@ for (const [season, data] of Object.entries(read('tournaments.json'))) {
   test(`tournaments.json ${season}: источник, туры, номера и уровни`, () => {
     assert.match(season, /^\d{4}$/);
     assert.ok(Array.isArray(data.source) && data.source.length, 'нужна ссылка на источник календаря');
-    for (const tour of ['atp', 'wta']) {
+    const tours = Object.keys(LEVELS).filter((tour) => Object.hasOwn(data, tour));
+    assert.ok(tours.length, 'нужен календарь хотя бы одного тура');
+    for (const tour of tours) {
       const list = data[tour];
       assert.ok(Array.isArray(list), `${tour}: нужен список`);
       // в календаре тура 50–70 турниров: заметно меньше — справочник заполнен не целиком

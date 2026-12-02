@@ -1,4 +1,4 @@
-// Подставная сеть для проверок в приложении: ESPN, FotMob и VK отвечают заранее известным днём.
+// Подставная сеть для проверок в приложении: расписание и VK отвечают заранее известным днём.
 // Три матча итогового турнира WTA сегодня (по часам компьютера):
 //   101 — идёт, два эфира на разных каналах;
 //   102 — завершён, есть запись;
@@ -9,7 +9,6 @@ const MIN = 60e3;
 const PLAYERS = {
   9820: 'Mirra Andreeva', 8017: 'Diana Shnaider', 3038: 'Aryna Sabalenka', 1797: 'Elina Svitolina', 3626: 'Coco Gauff', 2113: 'Jessica Pegula',
 };
-const TEAMS = { 1: ['Arsenal', 'Арсенал'], 2: ['Chelsea', 'Челси'], 3: ['Liverpool', 'Ливерпуль'], 4: ['Everton', 'Эвертон'], 5: ['Fulham', 'Фулхэм'], 6: ['Brentford', 'Брентфорд'] };
 const VK_TOKEN_DELAY_MS = 3000; // первое чтение каналов тянется: эфиры должны прийти на страницу сами, после расписания
 
 function create(now = Date.now()) {
@@ -33,20 +32,23 @@ function create(now = Date.now()) {
     match(103, 'pre', 'STATUS_SCHEDULED', side(3626, 1, []), side(2113, 2, [])),
   ] }] }] };
 
-  // FotMob: расписание дня, русские названия и справочник турниров
-  const club = (id, score) => ({ id, name: TEAMS[id][0], score });
-  const fm = (id, home, away, status) => ({ id, home, away, tournamentStage: '11', status: { utcTime: new Date(kickoff[id]).toISOString(), ...status } });
+  const club = (homeAway, id, displayName, score) => ({ homeAway, team: { id, displayName }, score });
+  const soccer = (id, state, shortDetail, home, away) => ({
+    id: String(id), date: new Date(kickoff[id]).toISOString(),
+    competitions: [{ competitors: [home, away], status: { type: { state, shortDetail } } }],
+  });
+  const footballBoard = { events: [
+    soccer(201, 'in', '31’', club('home', '359', 'Arsenal', '1'), club('away', '363', 'Chelsea', '0')),
+    soccer(202, 'post', 'FT', club('home', '364', 'Liverpool', '2'), club('away', '368', 'Everton', '1')),
+    soccer(203, 'pre', '', club('home', '370', 'Fulham'), club('away', '337', 'Brentford')),
+  ] };
+  const fnl = {
+    leagueId: 100, matchId: 7324, date: new Date(noon - 2 * HOUR).toISOString(),
+    home: { id: 267, title: 'Спартак Кострома', score: 2 },
+    guest: { id: 20, title: 'СКА-Хабаровск', score: 1 },
+    tour: { number: 21 }, status: 'FINISHED',
+  };
   const fotmob = {
-    '/api/data/matches': { leagues: [{ id: 47, name: 'Premier League', ccode: 'ENG', matches: [
-      fm(201, club(1, 1), club(2, 0), { started: true, finished: false, liveTime: { short: '31’' } }),
-      fm(202, club(3, 2), club(4, 1), { started: true, finished: true, reason: { short: 'FT' } }),
-      fm(203, club(5), club(6), { started: false, finished: false }),
-    ] }] },
-    '/api/translationmapping': {
-      Participants: Object.fromEntries(Object.entries(TEAMS).map(([id, n]) => [id, n[1]])),
-      TournamentTemplates: { 47: 'Премьер-лига' },
-      CountryCodes: { ENG: 'Англия' },
-    },
     '/api/data/allLeagues': { international: [{ ccode: 'INT', localizedName: 'Международный', leagues: [{ id: 42, localizedName: 'Лига Чемпионов' }] }], countries: [{ ccode: 'RUS', localizedName: 'Россия', leagues: [{ id: 338, localizedName: 'ФНЛ' }] }] },
   };
 
@@ -78,6 +80,16 @@ function create(now = Date.now()) {
     if (u.hostname === 'site.api.espn.com') {
       const tour = /\/tennis\/(\w+)\/scoreboard$/.exec(u.pathname)?.[1];
       if (tour) return json(tour === 'wta' ? board : { events: [] });
+      if (u.pathname.includes('/soccer/')) return json(u.pathname.endsWith('/eng.1/scoreboard') ? footballBoard : { events: [] });
+    }
+    if (u.hostname === 'tv.fnl.pro' && u.pathname === '/calendar') {
+      const initialWeek = u.searchParams.get('date');
+      const row = `1a:${JSON.stringify(['$', '$L2d', null, { initialWeek, initial: { days: [{ matches: [fnl] }] } }])}\n`;
+      return new Response(`<script>self.__next_f.push(${JSON.stringify([1, row])})</script>`);
+    }
+    if (u.hostname === 'www.fotmob.com' && u.pathname === '/api/data/matches') {
+      fetch.asked.push('fotmob:day');
+      return new Response(null, { status: 401 });
     }
     if (u.hostname === 'www.fotmob.com' && fotmob[u.pathname]) return json(fotmob[u.pathname]);
     if (u.hostname === 'login.vk.ru') {

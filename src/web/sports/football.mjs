@@ -7,7 +7,7 @@ const LOGOS = 'https://images.fotmob.com/image_resources/logo';
 
 export default {
   id: 'football',
-  sourceName: 'FotMob',
+  sourceName: 'ESPN / ФНЛ ТВ / FotMob',
   searchPlaceholder: 'Команда или турнир',
   emptyHint: 'Турниры выбираются в настройках.',
 
@@ -23,8 +23,17 @@ export default {
   // Сторона матча — команда. o: { fav, hidden, showScore, mask }; mask — кнопка «?» вместо счёта
   teamHtml(t, other, m, o) {
     const score = o.hidden ? o.mask : `<span class="score">${esc(t.score)}</span>`;
+    let logo = null;
+    if (t.fnlLogo) {
+      const url = encodeURIComponent(`https://s3.fnl.pro:9000${t.fnlLogo}`);
+      logo = `https://tv.fnl.pro/_next/image?url=${url}&w=256&q=75`;
+    } else if (t.espnId) {
+      logo = `https://a.espncdn.com/i/teamlogos/soccer/500/${encodeURIComponent(t.espnId)}.png`;
+    } else if (t.id > 0) {
+      logo = `${LOGOS}/teamlogo/${encodeURIComponent(t.id)}_small.png`;
+    }
     return `<div class="team${!o.hidden && m.finished && t.score > other.score ? ' win' : ''}">
-      <img loading="lazy" src="${LOGOS}/teamlogo/${encodeURIComponent(t.id)}_small.png" alt="">
+      ${logo ? `<img loading="lazy" src="${esc(logo)}" alt="">` : ''}
       <span class="name">${esc(t.name)}</span>
       ${starHtml(t, o.fav, 'В избранное — уведомлю о начале каждого матча команды')}
       ${o.showScore ? score : ''}</div>`;
@@ -42,7 +51,7 @@ export default {
     favoritesWord: 'Команды',
     aliasesTitle: 'Написание команд',
     aliasesPlaceholder: 'Манчестер Юнайтед = МЮ, Ман Юнайтед',
-    aliasesHint: 'Если канал пишет команду не так, как FotMob: по строке на команду, слева — название из расписания.',
+    aliasesHint: 'Если канал пишет команду иначе: по строке на команду, слева — название из расписания.',
     aliasWord: 'Команда',
   },
 };

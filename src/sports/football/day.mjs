@@ -5,14 +5,14 @@ import { stageLabel } from './stage.mjs';
 
 const okTeam = (t) => isObject(t) && t.id != null && typeof t.name === 'string';
 // проверяем только матчи выбранных турниров: остальные сотни матчей дня приложению не нужны
-function checked(m) {
+function checked(m, provider) {
   expect(m?.id != null && okTeam(m.home) && okTeam(m.away) && typeof m.status?.utcTime === 'string',
-    'FotMob', `у матча ${m?.id ?? '?'} нет команд или времени начала`);
+    provider, `у матча ${m?.id ?? '?'} нет команд или времени начала`);
   return m;
 }
 
 // fm — расписание дня (fotmob.day), ru — русские названия (fotmob.names)
-export function buildDay({ fm, ru, settings, snapshot }) {
+export function buildDay({ fm, ru, settings, snapshot, warnings = [] }) {
   const order = settings.leagues;
   const favorites = new Set(settings.favorites.map((f) => f.id));
   const favoriteMatches = new Set(settings.favoriteMatches.map((f) => f.id));
@@ -26,23 +26,26 @@ export function buildDay({ fm, ru, settings, snapshot }) {
 
   const leagues = [...parts].filter(([, list]) => list.length).map(([id, list]) => {
     const [lg] = list; // у сезонных этапов lg.id свой (напр. 938218 у Чемпионшипа), логотип — под основным
-    const matches = list.flatMap((part) => (part.matches || []).map(checked).map((m) => ({
-      id: m.id,
-      round: stageLabel(m.tournamentStage, part.name),
-      utcTime: m.status.utcTime,
-      timeKnown: true, // время начала у FotMob назначено всегда
-      home: team(m.home, ru),
-      away: team(m.away, ru),
-      started: !!m.status.started,
-      finished: !!m.status.finished,
-      cancelled: !!m.status.cancelled,
-      liveTime: m.status.liveTime?.short || null, // как отдаёт FotMob: «67’», «HT»
-      reason: m.status.reason?.short || null, // «FT», «AET», «Pen»…
-      // избранный: одна из команд в избранном или сам матч отмечен колокольчиком
-      remind: favoriteMatches.has(m.id),
-      favorite: favorites.has(m.home.id) || favorites.has(m.away.id) || favoriteMatches.has(m.id),
-      streams: matchStreams(m, namesOf(m.home), namesOf(m.away), snapshot.streams),
-    })));
+    const matches = list.flatMap((part) => (part.matches || []).map((entry) => {
+      const m = checked(entry, part.provider || 'FotMob');
+      return {
+        id: m.id,
+        round: stageLabel(m.tournamentStage, part.name),
+        utcTime: m.status.utcTime,
+        timeKnown: m.timeKnown ?? true,
+        home: team(m.home, ru),
+        away: team(m.away, ru),
+        started: !!m.status.started,
+        finished: !!m.status.finished,
+        cancelled: !!m.status.cancelled,
+        liveTime: m.status.liveTime?.short || null,
+        reason: m.status.reason?.short || null,
+        // избранный: одна из команд в избранном или сам матч отмечен колокольчиком
+        remind: favoriteMatches.has(m.id),
+        favorite: favorites.has(m.home.id) || favorites.has(m.away.id) || favoriteMatches.has(m.id),
+        streams: matchStreams(m, namesOf(m.home), namesOf(m.away), snapshot.streams),
+      };
+    }));
     if (list.length > 1) matches.sort((a, b) => Date.parse(a.utcTime) - Date.parse(b.utcTime));
     return {
       id,
@@ -57,9 +60,14 @@ export function buildDay({ fm, ru, settings, snapshot }) {
     leagues,
     // stale — { message, format }: показано полученное ранее; смена формата важнее сбоя сети
     stale: [fm.stale, ru.stale].find((s) => s?.format) || fm.stale || ru.stale || null,
-    fetchedAt: fm.fetchedAt ?? null, // когда FotMob последний раз прислал расписание
+    fetchedAt: fm.fetchedAt ?? null,
+    ...(warnings.length ? { warnings } : {}),
   };
 }
 
 // ids — номера, по которым сторона попадает в избранное: у команды он один
-const team = (t, ru) => ({ id: t.id, ids: [t.id], name: ru.Participants?.[t.id] || t.name, score: t.score ?? null });
+const team = (t, ru) => ({
+  id: t.id, ids: [t.id], name: ru.Participants?.[t.id] || t.name, score: t.score ?? null,
+  ...(t.espnId ? { espnId: t.espnId } : {}),
+  ...(t.fnlLogo ? { fnlLogo: t.fnlLogo } : {}),
+});

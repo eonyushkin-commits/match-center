@@ -89,6 +89,7 @@ export function notices({ error, day, status, saveError, update: u, updateDismis
   if (error && day) out.push(['bad', `<b>Не удалось обновить расписание:</b> ${esc(error)}. Показано расписание${since}.`]);
   if (day?.stale?.format) out.push(['bad', `<b>${esc(day.stale.message)}.</b> Показано расписание${since}.`]);
   else if (day?.stale) out.push(['', `<b>${esc(sourceName)} сейчас недоступен</b> — показано расписание${since}.`]);
+  for (const warning of day?.warnings || []) out.push(['bad', esc(warning)]);
   for (const w of status?.warnings || []) out.push(['bad', esc(w)]);
   const vk = status?.vk;
   if (vk?.ready && vk.channels.length && vk.channels.every((c) => c.ok === false))
