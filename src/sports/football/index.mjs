@@ -1,6 +1,7 @@
-// Английские турниры читаются из ESPN, Лига PARI — из ФНЛ ТВ, остальные — из FotMob.
+// Футбольное расписание и счёт читаются из FotMob.
 // Общее ядро (src/core) знает о виде спорта только то, что перечислено в этом описании.
 import { readFile } from 'node:fs/promises';
+import { shiftDay, ymdIn } from '../../core/dates.mjs';
 import { buildDay } from './day.mjs';
 import { createFootballEspn, espnLeagues } from './espn.mjs';
 import { createFnl, fnlLeague } from './fnl.mjs';
@@ -8,12 +9,12 @@ import { parseTeams } from './match.mjs';
 import { createFotmob } from './source.mjs';
 
 const defaults = JSON.parse(await readFile(new URL('./defaults.json', import.meta.url), 'utf8'));
-const usesFotmob = (id) => id !== fnlLeague && !espnLeagues.has(id);
+const usesFotmob = () => true;
 
 export default {
   id: 'football',
   label: 'Футбол',
-  sourceName: 'ESPN / ФНЛ ТВ / FotMob',
+  sourceName: 'FotMob',
   // каналы VK, турниры и написания команд по умолчанию
   defaults,
   // в настройках можно выбрать любой турнир FotMob по номеру, а не только из knownLeagues
@@ -35,23 +36,27 @@ export default {
     return {
       fotmob, espn, fnl,
       async day(date, { tz, leagues }) {
-        const english = defaults.knownLeagues.filter(({ id }) => leagues.includes(id) && espnLeagues.has(id));
-        const requests = english.map((league) => ({
-          name: league.name,
-          load: espn.league(league, date, tz),
-        }));
-        if (leagues.includes(fnlLeague)) requests.push({ name: 'Лига PARI', load: fnl.day(date, tz) });
-        if (leagues.some(usesFotmob)) requests.push({
-          name: 'Турниры FotMob',
-          load: fotmob.day(date, tz).then(async (fm) => {
-            const remaining = fm.leagues.filter((league) => {
+        const yesterday = date === ymdIn(Date.now(), tz) ? shiftDay(date, -1) : null;
+        const requests = [];
+        if (leagues.some(usesFotmob)) {
+          const loadFotmob = async (day) => {
+            const fm = await fotmob.day(day, tz);
+            let remaining = fm.leagues.filter((league) => {
               const id = league.primaryId ?? league.id;
-              return leagues.includes(id) && usesFotmob(id);
+              return leagues.includes(id);
             });
+            if (day === yesterday) {
+              remaining = remaining.map((league) => ({
+                ...league, matches: (league.matches || []).filter(({ status }) =>
+                  status?.started && !status.finished && !status.cancelled),
+              })).filter((league) => league.matches.length);
+            }
             const ru = remaining.length ? await fotmob.names().catch(() => ({})) : {};
             return { ...fm, leagues: remaining, ru };
-          }),
-        });
+          };
+          requests.push({ name: 'Турниры FotMob', load: loadFotmob(date) });
+          if (yesterday) requests.push({ name: 'Вчерашние матчи FotMob', load: loadFotmob(yesterday) });
+        }
         const results = await Promise.allSettled(requests.map(({ load }) => load));
         const parts = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
         if (!parts.length && results.length) throw results[0].reason;
@@ -69,12 +74,10 @@ export default {
             leagues: parts.flatMap((part) => part.leagues), stale,
             fetchedAt: parts.length ? Math.min(...parts.map((part) => part.fetchedAt)) : null,
           },
-          ru: parts.find((part) => part.ru)?.ru || {}, warnings,
+          ru: parts.find((part) => part.ru?.Participants)?.ru || {}, warnings,
         };
       },
       refresh() {
-        espn.refresh();
-        fnl.refresh();
         fotmob.refresh();
       },
     };
@@ -84,8 +87,6 @@ export default {
   buildDay: ({ data, settings, snapshot }) => buildDay({ ...data, settings, snapshot }),
   // состояние источника для отчёта: [{ name, okAt, errorAt, error }]
   health: (source) => [
-    ...source.espn.health(),
-    ...source.fnl.health(),
     ...source.fotmob.health().map(({ what, ...h }) => ({ name: what, ...h })),
   ],
   // заголовок эфира VK → { teams } или null

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createCache } from '../../core/cache.mjs';
-import { ymdIn } from '../../core/dates.mjs';
+import { shiftDay, ymdIn } from '../../core/dates.mjs';
 import { expect } from '../../core/shape.mjs';
 
 export const espnLeagues = new Map([
@@ -57,13 +57,6 @@ function matchOf(event) {
   };
 }
 
-function neighboringDates(date) {
-  const y = Number(date.slice(0, 4));
-  const m = Number(date.slice(4, 6)) - 1;
-  const d = Number(date.slice(6, 8));
-  return [-1, 0, 1].map((shift) => ymdIn(Date.UTC(y, m, d + shift), 'UTC'));
-}
-
 export function createFootballEspn(fetchImpl) {
   const cache = createCache({ maxEntries: 90 });
   const health = new Map();
@@ -86,19 +79,23 @@ export function createFootballEspn(fetchImpl) {
   });
 
   return {
-    async league(league, date, tz) {
-      const parts = await Promise.all(neighboringDates(date).map((day) => board(espnLeagues.get(league.id), day)));
+    async league(league, date, tz, yesterday) {
+      const parts = await Promise.all([-1, 0, 1].map((shift) => board(espnLeagues.get(league.id), shiftDay(date, shift))));
       const matches = new Map();
       const newest = [...parts].sort((a, b) => b.fetchedAt - a.fetchedAt);
       for (const part of newest) {
         for (const match of part.matches) {
-          if (!matches.has(match.id) && ymdIn(Date.parse(match.status.utcTime), tz) === date) matches.set(match.id, match);
+          if (!matches.has(match.id)) matches.set(match.id, match);
         }
       }
+      const selected = [...matches.values()].filter(({ status }) => {
+        const kickoffDay = ymdIn(Date.parse(status.utcTime), tz);
+        return kickoffDay === date || (kickoffDay === yesterday && status.started && !status.finished && !status.cancelled);
+      });
       return {
-        leagues: matches.size ? [{
+        leagues: selected.length ? [{
           id: league.id, name: league.name.split(' · ')[1], ccode: 'Англия', provider: 'ESPN',
-          matches: [...matches.values()].sort((a, b) => Date.parse(a.status.utcTime) - Date.parse(b.status.utcTime)),
+          matches: selected.sort((a, b) => Date.parse(a.status.utcTime) - Date.parse(b.status.utcTime)),
         }] : [],
         fetchedAt: Math.min(...parts.map((part) => part.fetchedAt)),
         stale: parts.find((part) => part.stale?.format)?.stale || parts.find((part) => part.stale)?.stale,

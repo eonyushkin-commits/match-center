@@ -7,7 +7,7 @@ const LOGOS = 'https://images.fotmob.com/image_resources/logo';
 
 export default {
   id: 'football',
-  sourceName: 'ESPN / ФНЛ ТВ / FotMob',
+  sourceName: 'FotMob',
   searchPlaceholder: 'Команда или турнир',
   emptyHint: 'Турниры выбираются в настройках.',
 
