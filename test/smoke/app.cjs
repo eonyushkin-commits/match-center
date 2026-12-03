@@ -187,7 +187,7 @@ app.whenReady().then(async () => {
     assert.ok(win.webContents.getURL().startsWith('http://127.0.0.1:'));
   });
 
-  await step('переключатель: футбол — расписание ESPN и эфиры футбольных каналов, свои настройки; обратно — теннис', async () => {
+  await step('переключатель: футбол — расписание FotMob и эфиры футбольных каналов, свои настройки; обратно — теннис', async () => {
     assert.deepEqual(await page(`[...document.querySelectorAll('#sports [data-sport]')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : ''))`), ['Теннис*', 'Футбол']);
     assert.equal(await page('document.title'), 'Матч-центр | Теннис');
     assert.ok(!fake.asked.includes('www.fotmob.com') && !fake.asked.includes('vk:englishaccent'), 'пока открыт теннис, футбол не спрашиваем');
@@ -197,15 +197,15 @@ app.whenReady().then(async () => {
     assert.equal(await page(`document.querySelector('[data-key="m:-201"] .name').textContent`), 'Арсенал');
     assert.deepEqual(await page(`[...document.querySelectorAll('[data-key="m:-201"] .score')].map((n) => n.textContent)`), ['1', '0']);
     assert.equal(await page(`document.querySelector('[data-key="m:-201"] .when').textContent`), '31’');
-    assert.match(await page(`document.querySelector('[data-key="lg:47"] .lhead').textContent`), /Премьер-лига\s+Англия/);
+    assert.match(await page(`document.querySelector('[data-key="lg:47"] .lhead').textContent`), /Премьер-лига.*Англия/);
     assert.match(await page(`document.querySelector('[data-key="lg:338"] .lhead').textContent`), /ФНЛ\s+21-й тур\s+Россия/);
     assert.deepEqual(await page(`[...document.querySelectorAll('[data-key="m:-1000000007324"] .score')].map((n) => n.textContent)`), ['2', '1']);
-    assert.ok(!fake.asked.includes('fotmob:day'), 'расписание встроенных турниров загружается без FotMob');
+    assert.ok(fake.asked.includes('fotmob:day'), 'футбольное расписание загружается через FotMob');
     assert.equal(await page(`document.querySelector('#q').placeholder`), 'Команда или турнир');
     // каналы футбола начинают читаться только сейчас: эфир появляется сам
     await on(`!!document.querySelector('[data-key="live:-201"] .stream[data-play]')`, 'эфир футбольного матча');
     assert.ok(fake.asked.includes('vk:englishaccent'));
-    assert.match(await page(`document.querySelector('#foot').textContent`), /счёт ESPN \/ ФНЛ ТВ \/ FotMob от \d\d:\d\d ·.*1 2 вид спорта/);
+    assert.match(await page(`document.querySelector('#foot').textContent`), /счёт FotMob от \d\d:\d\d ·.*1 2 вид спорта/);
     // настройки — футбольные: четыре канала, турниры, добавление по номеру с названием из справочника
     await click('#open-settings');
     assert.deepEqual(await page(`[...document.querySelectorAll('#settings h3')].map((h) => h.textContent)`),
@@ -262,7 +262,7 @@ app.whenReady().then(async () => {
       assert.match(report, new RegExp(`Версия: ${app.getVersion().replaceAll('.', '\\.')} \\(запуск из исходников\\)`));
       assert.match(report, /ESPN:\n {2}atp: последний успех \d{4}-/);
       assert.match(report, /ok {3}tennisprimesport: через api/);
-      assert.match(report, /=== Футбол ===[^=]*ESPN \/ ФНЛ ТВ \/ FotMob:\n[^=]*ESPN · eng\.1: последний успех \d{4}-[^=]*ФНЛ ТВ: последний успех \d{4}-[^=]*VK: круг чтения завершён [^\n]* \(опрос остановлен\)/);
+      assert.match(report, /=== Футбол ===[^=]*FotMob:\n[^=]*расписание: последний успех \d{4}-[^=]*VK: круг чтения завершён [^\n]* \(опрос остановлен\)/);
       const user = require('node:os').userInfo().username;
       if (user.length > 2) assert.ok(!report.toLowerCase().includes(user.toLowerCase()), 'в отчёте нет имени пользователя');
       await page(`document.body.click(), true`);

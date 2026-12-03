@@ -50,7 +50,18 @@ function create(now = Date.now()) {
   };
   const fotmob = {
     '/api/data/allLeagues': { international: [{ ccode: 'INT', localizedName: 'Международный', leagues: [{ id: 42, localizedName: 'Лига Чемпионов' }] }], countries: [{ ccode: 'RUS', localizedName: 'Россия', leagues: [{ id: 338, localizedName: 'ФНЛ' }] }] },
+    '/api/translationmapping': { Participants: { 359: 'Арсенал', 363: 'Челси', 364: 'Ливерпуль', 368: 'Эвертон', 370: 'Фулхэм', 337: 'Брентфорд', 267: 'Спартак Кострома', 20: 'СКА-Хабаровск' }, TournamentTemplates: { 47: 'Премьер-лига', 338: 'ФНЛ' }, CountryCodes: { ENG: 'Англия', RUS: 'Россия' } },
   };
+  const footballFotmob = { leagues: [
+    { id: 47, name: 'Premier League', ccode: 'ENG', matches: [
+      { id: -201, tournamentStage: '14', home: { id: 359, name: 'Арсенал', score: 1 }, away: { id: 363, name: 'Челси', score: 0 }, status: { utcTime: new Date(kickoff[201]).toISOString(), started: true, finished: false, cancelled: false, liveTime: { short: '31’' } } },
+      { id: -202, tournamentStage: '14', home: { id: 364, name: 'Ливерпуль', score: 2 }, away: { id: 368, name: 'Эвертон', score: 1 }, status: { utcTime: new Date(kickoff[202]).toISOString(), started: true, finished: true, cancelled: false, reason: { short: 'FT' } } },
+      { id: -203, tournamentStage: '14', home: { id: 370, name: 'Фулхэм', score: null }, away: { id: 337, name: 'Брентфорд', score: null }, status: { utcTime: new Date(kickoff[203]).toISOString(), started: false, finished: false, cancelled: false } },
+    ] },
+    { id: 338, name: 'ФНЛ', ccode: 'RUS', matches: [
+      { id: -1000000007324, tournamentStage: '21', home: { id: 267, name: 'Спартак Кострома', score: 2 }, away: { id: 20, name: 'СКА-Хабаровск', score: 1 }, status: { utcTime: new Date(kickoff[202]).toISOString(), started: true, finished: true, cancelled: false, reason: { short: 'FT' } } },
+    ] },
+  ] };
 
   const sec = (ms) => Math.floor(ms / 1000);
   const video = (owner, id, title, o) => ({ owner_id: -owner, id, title, date: sec(noon - 60 * MIN), player: `https://vkvideo.ru/video_ext.php?oid=-${owner}&id=${id}&hash=smoke`, ...o });
@@ -89,7 +100,7 @@ function create(now = Date.now()) {
     }
     if (u.hostname === 'www.fotmob.com' && u.pathname === '/api/data/matches') {
       fetch.asked.push('fotmob:day');
-      return new Response(null, { status: 401 });
+      return json(footballFotmob);
     }
     if (u.hostname === 'www.fotmob.com' && fotmob[u.pathname]) return json(fotmob[u.pathname]);
     if (u.hostname === 'login.vk.ru') {

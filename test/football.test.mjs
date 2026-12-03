@@ -35,19 +35,18 @@ const espnMatch = (id, date) => ({
   }],
 });
 
-test('ESPN: соседний день в Москве, избранное по ID ESPN, сбой FotMob не скрывает АПЛ', async () => {
+test('FotMob: соседний день в Москве, избранное по ID FotMob и сбой источника', async () => {
   const kickoff = '2026-09-19T22:00Z';
   const settings = settingsOf({
-    leagues: [47, 42], favorites: [{ id: 8455, name: 'Челси' }],
+    leagues: [47, 42], favorites: [{ id: 2, name: 'Челси' }],
   });
-  // У прежнего напоминания совпадают пара и время, но номер относится к другому источнику.
-  settings.favoriteMatches = [{ id: 81, name: 'Арсенал — Челси', utcTime: kickoff }];
   const calls = [];
   const source = football.createSource({
-    fetchImpl: async (url) => { calls.push(url); return new Response(null, { status: 401 }); },
-    nodeFetch: async (url) => {
-      const date = new URL(url).searchParams.get('dates');
-      return new Response(JSON.stringify({ events: date === '20260919' ? [espnMatch(10, kickoff)] : [] }));
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (String(url).includes('/translationmapping')) return new Response(JSON.stringify({ Participants: { 1: 'Арсенал', 2: 'Челси' } }));
+      if (String(url).includes('/matches?')) return new Response(JSON.stringify({ leagues: [{ id: 47, name: 'Premier League', ccode: 'ENG', matches: [fmMatch(10, 1, 2, kickoff, { started: true, score: 1 })] }] }));
+      return new Response(null, { status: 401 });
     },
   });
   const date = '20260920';
@@ -55,61 +54,35 @@ test('ESPN: соседний день в Москве, избранное по I
   const data = await source.day(date, query);
   const day = football.buildDay({ data, settings, snapshot: { streams: [] } });
   const [match] = day.leagues[0].matches;
-  assert.deepEqual([match.id, match.remind, match.favorite, match.home.score, match.away.score], [-10, false, false, 1, 0]);
-  assert.deepEqual([match.away.id, match.away.name], [-363, 'Челси']);
+  assert.deepEqual([match.id, match.remind, match.favorite, match.home.score, match.away.score], [10, false, true, 1, 0]);
+  assert.deepEqual([match.away.id, match.away.name], [2, 'Челси']);
   const updatedSettings = {
     ...settings,
-    favorites: [{ id: -363, name: 'Челси' }],
-    favoriteMatches: [{ id: -10, name: 'Арсенал — Челси', utcTime: kickoff }],
+    favorites: [{ id: 2, name: 'Челси' }],
+    favoriteMatches: [{ id: 10, name: 'Арсенал — Челси', utcTime: kickoff }],
   };
   const updatedMatch = football.buildDay({ data, settings: updatedSettings, snapshot: { streams: [] } }).leagues[0].matches[0];
   assert.ok(updatedMatch.favorite && updatedMatch.remind);
-  assert.match(day.warnings[0], /FotMob.*401/);
+  assert.equal(day.warnings, undefined);
   assert.equal(day.stale, null);
-  assert.equal(calls.length, 1);
-  assert.equal((await source.day(date, { ...query, leagues: [47] })).warnings.length, 0);
-  assert.equal(calls.length, 1, 'английское расписание не запрашивает FotMob');
+  assert.ok(calls.some((url) => String(url).includes('/matches?')));
 });
 
-test('ФНЛ ТВ: местная дата, тур, только итоговый счёт и новые ID; при сбое остаётся расписание', async () => {
-  const kickoff = '2026-11-29T20:00:00Z'; // понедельник в Екатеринбурге, воскресенье в Москве
-  const home = { id: 267, title: 'Спартак Кострома', score: 2, logoUrl: '/fnl/team/team-100-267' };
-  const guest = { id: 20, title: 'СКА-Хабаровск', score: 1 };
-  const result = { leagueId: 100, matchId: 7324, date: kickoff, home, guest, tour: { number: 21 }, status: 'FINISHED' };
-  const future = { ...result, matchId: 7325, date: '2026-11-30T16:00:00Z', status: 'FUTURE' };
-  const asked = [];
-  let broken = false;
+test('FotMob: ФНЛ входит в общий календарь и номер тура берётся из tournamentStage', async () => {
+  const kickoff = '2026-11-30T16:00:00Z';
+  const settings = settingsOf({ leagues: [338], favorites: [{ id: 267, name: 'Спартак Кострома' }] });
   const source = football.createSource({
-    fetchImpl: async (url) => {
-      const request = new URL(url);
-      assert.equal(request.origin + request.pathname, 'https://tv.fnl.pro/calendar');
-      const initialWeek = request.searchParams.get('date');
-      asked.push(initialWeek);
-      if (broken) return new Response('<html>без календаря</html>');
-      const matches = initialWeek === '2026-11-23' ? [result] : [future, { ...future, date: null }];
-      const row = `1a:${JSON.stringify(['$', '$L2d', null, { initialWeek, initial: { days: [{ matches }] } }])}\n`;
-      return new Response(`<script>self.__next_f.push(${JSON.stringify([1, row])})</script>`);
-    },
+    fetchImpl: async (url) => String(url).includes('/translationmapping')
+      ? new Response(JSON.stringify({ Participants: { 267: 'Спартак Кострома', 20: 'СКА-Хабаровск' } }))
+      : new Response(JSON.stringify({ leagues: [{ id: 338, name: '1. Division', ccode: 'RUS', matches: [{ ...fmMatch(7324, 267, 20, kickoff, { started: true, finished: true }), tournamentStage: '21' }] }] })),
   });
-  const settings = settingsOf({ leagues: [338], favorites: [{ id: 267, name: home.title }] });
-  const query = football.dayQuery(settings, 'Asia/Yekaterinburg');
-  const date = '20261130';
-  const build = (data) => football.buildDay({ data, settings, snapshot: { streams: [] } });
-  const day = build(await source.day(date, query));
-  assert.deepEqual(asked, ['2026-11-23', '2026-11-30']);
+  const day = football.buildDay({
+    data: await source.day('20261130', football.dayQuery(settings, 'Asia/Yekaterinburg')),
+    settings, snapshot: { streams: [] },
+  });
   assert.deepEqual(day.leagues[0].stages, ['21-й тур']);
-  const [finished, upcoming] = day.leagues[0].matches;
-  assert.deepEqual([finished.home.score, finished.away.score, finished.finished, finished.favorite], [2, 1, true, false]);
-  assert.deepEqual([upcoming.home.score, upcoming.away.score, upcoming.started], [null, null, false]);
-  assert.equal(finished.home.fnlLogo, home.logoUrl);
-  settings.favorites = [{ id: finished.home.id, name: home.title }];
-  assert.equal(build(await source.day(date, query)).leagues[0].matches[0].favorite, true);
-  assert.equal(asked.length, 2, 'недели читаются из кэша');
-  broken = true;
-  source.refresh();
-  const cached = build(await source.day(date, query));
-  assert.equal(cached.leagues[0].matches.length, 2);
-  assert.match(cached.stale.message, /ФНЛ ТВ.*нет данных/);
+  assert.equal(day.leagues[0].matches[0].favorite, true);
+  assert.deepEqual([day.leagues[0].matches[0].home.score, day.leagues[0].matches[0].away.score], [1, 0]);
 });
 
 // ---------- источник: перенесено из футбольного приложения (test/shape.test.mjs) ----------
@@ -189,6 +162,37 @@ const ru = { Participants: { 1: 'Фулхэм', 2: 'Манчестер Юнай�
 const fmMatch = (id, home, away, utcTime, status = {}) => ({
   id, home: { id: home, name: `team ${home}`, score: status.started ? 1 : undefined }, away: { id: away, name: `team ${away}`, score: status.started ? 0 : undefined },
   status: { utcTime, started: false, finished: false, ...status },
+});
+
+test('после местной полуночи вчерашний лайв FotMob виден сегодня до финального свистка', async (t) => {
+  const kickoff = '2026-12-31T20:30Z';
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-31T21:05Z')); // 00:05 в Москве
+  const live = fmMatch(20, 1, 2, kickoff, { started: true });
+  const duplicate = fmMatch(21, 1, 2, kickoff, { started: true });
+  const future = fmMatch(22, 1, 2, '2027-01-01T14:00Z');
+  const source = football.createSource({
+    fetchImpl: async (url) => {
+      if (url.includes('translationmapping')) return Response.json({ Participants: { 1: 'Фулхэм' } });
+      const date = new URL(url).searchParams.get('date');
+      const matches = date === '20261231' ? [live, duplicate, fmMatch(23, 1, 2, kickoff),
+        fmMatch(24, 1, 2, kickoff, { started: true, cancelled: true })]
+        : date === '20270101' ? [future, ...(duplicate.status.finished ? [] : [duplicate])] : [];
+      return Response.json({ leagues: matches.length ? [{ id: 42, matches }] : [] });
+    },
+  });
+  const settings = settingsOf({ leagues: [47, 42] });
+  const ids = async (date, tz = 'Europe/Moscow') => {
+    const data = await source.day(date, football.dayQuery(settings, tz));
+    const { leagues } = football.buildDay({ data, settings, snapshot: { streams: [] } });
+    return leagues.flatMap((lg) => lg.matches.map((m) => m.id));
+  };
+  assert.deepEqual(await ids('20270101'), [21, 20, 22]);
+  assert.deepEqual(await ids('20270102'), []);
+  assert.ok(!(await ids('20270101', 'UTC')).includes(20), 'в UTC ещё декабрь');
+  live.status.finished = duplicate.status.finished = true;
+  source.refresh();
+  assert.deepEqual(await ids('20270101'), [22]);
+  assert.deepEqual(await ids('20261231'), [20, 21, 23, 24]);
 });
 const stream = (title, extra = {}) => ({ ...toItems([{ owner_id: -1, id: 1, title, live_status: 'started' }], { label: 'X' }, football.parseTitle)[0], time: null, ...extra });
 
@@ -412,22 +416,22 @@ test('ядро: каналы VK опрашиваются только у вид�
 test('ядро: уведомление несёт вид спорта; у неоткрытого вида опрос каналов не запускается', async (t) => {
   const dir = await tmp();
   const kickoff = Date.now() - 2 * 60e3;
-  await writeFile(path.join(dir, 'settings.json'), JSON.stringify({ version: 2, sports: { football: { favorites: [{ id: -363, name: 'Челси' }] } } }));
+  await writeFile(path.join(dir, 'settings.json'), JSON.stringify({ version: 2, sports: { football: { favorites: [{ id: 363, name: 'Челси' }] } } }));
   const net = fakeNet();
   const json = (body) => new Response(JSON.stringify(body));
-  const board = { events: [espnMatch(101, new Date(kickoff).toISOString())] };
+  const board = { leagues: [{ id: 47, name: 'Premier League', ccode: 'ENG', matches: [{ ...fmMatch(101, 359, 363, new Date(kickoff).toISOString(), { started: true }), tournamentStage: '14' }] }] };
   const fetchImpl = async (url, init) => {
     const u = new URL(String(url));
-    if (u.pathname.endsWith('/soccer/eng.1/scoreboard')) return json(board);
+    if (u.pathname.endsWith('/api/data/matches')) return json(board);
     return net.fetchImpl(url, init);
   };
   const mc = await createMatchCenter({ dataDir: dir, fetchImpl, nodeFetch: fetchImpl, version: 'test' });
   t.after(() => mc.close());
   const events = [];
   mc.onNotify((e) => events.push([e.sport, e.kind, e.match.id]));
-  await mc.settings.update({ favorites: [{ id: -363, name: 'Челси' }, { id: -359, name: 'Арсенал' }] }, 'football'); // правка избранного — проверка сразу
+  await mc.settings.update({ favorites: [{ id: 363, name: 'Челси' }, { id: 359, name: 'Арсенал' }] }, 'football'); // правка избранного — проверка сразу
   await pause(80);
-  assert.deepEqual(events, [['football', 'kickoff', -101]]);
+  assert.deepEqual(events, [['football', 'kickoff', 101]]);
   assert.ok(vkAsked(net.asked).every((ch) => ch.includes('tennis')), 'каналы футбола не читались: открыт теннис');
 });
 

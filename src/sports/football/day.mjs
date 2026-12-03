@@ -26,7 +26,13 @@ export function buildDay({ fm, ru, settings, snapshot, warnings = [] }) {
 
   const leagues = [...parts].filter(([, list]) => list.length).map(([id, list]) => {
     const [lg] = list; // у сезонных этапов lg.id свой (напр. 938218 у Чемпионшипа), логотип — под основным
-    const matches = list.flatMap((part) => (part.matches || []).map((entry) => {
+    // FotMob может вернуть тот же матч за обе даты. Запись выбранного дня идёт первой.
+    const seen = new Set();
+    const matches = list.flatMap((part) => (part.matches || []).filter((entry) => {
+      if (seen.has(entry?.id)) return false;
+      seen.add(entry?.id);
+      return true;
+    }).map((entry) => {
       const m = checked(entry, part.provider || 'FotMob');
       return {
         id: m.id,
