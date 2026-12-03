@@ -16,8 +16,7 @@ import { defaultSport, sportById } from '../sports/index.mjs';
 
 const COMMON = JSON.parse(await readFile(new URL('./defaults.json', import.meta.url), 'utf8'));
 // встроенные настройки вида спорта: его каналы, турниры и написания + общие значения
-export const defaultsOf = (sport) => ({ ...sport.defaults, ...COMMON });
-export const defaults = defaultsOf(defaultSport);
+export const defaults = { ...defaultSport.defaults, ...COMMON };
 
 export const VERSION = 2;
 const SPORT_KEYS = ['channels', 'leagues', 'teamAliases', 'favorites', 'favoriteMatches'];

@@ -6,20 +6,15 @@
 // полученные данные с пометкой stale: { message, format }, а не ошибка (см. core/cache.mjs).
 // Форма каждого ответа проверяется на входе: см. core/shape.mjs.
 import { createCache } from '../../core/cache.mjs';
+import { shiftDay } from '../../core/dates.mjs';
 import { expect } from '../../core/shape.mjs';
 
 const DAY_TTL_MS = 45e3; // сам день: счёт идущих матчей
 const NEAR_TTL_MS = 30 * 60e3; // соседние дни нужны только ради турниров, которых нет в ответе на сам день
 const URL_BASE = 'https://site.api.espn.com/apis/site/v2/sports/tennis';
-export const TOURS = ['atp', 'wta'];
+const TOURS = ['atp', 'wta'];
 
 const need = (ok, what) => expect(ok, 'ESPN', what);
-
-// «20261113» ± n дней
-export function shiftYmd(date, n) {
-  const d = new Date(Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8) + n));
-  return d.toISOString().slice(0, 10).replaceAll('-', '');
-}
 
 const unfinished = (ev) => (ev.groupings || []).some((g) => (g.competitions || []).some((c) => c.status?.type?.state !== 'post'));
 
@@ -46,7 +41,7 @@ export function createEspn(fetchImpl = fetch) {
     ));
 
   async function tourDay(tour, date) {
-    const near = [shiftYmd(date, -1), shiftYmd(date, 1)];
+    const near = [shiftDay(date, -1), shiftDay(date, 1)];
     const [main, ...around] = await Promise.all([
       board(tour, date, DAY_TTL_MS),
       // соседний день не ответил — обойдёмся: почти всегда в нём те же турниры

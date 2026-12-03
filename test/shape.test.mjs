@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildDay } from '../src/sports/tennis/day.mjs';
-import { createEspn, shiftYmd } from '../src/sports/tennis/source.mjs';
+import { shiftDay } from '../src/core/dates.mjs';
+import { createEspn } from '../src/sports/tennis/source.mjs';
 import { resolve } from '../src/core/settings.mjs';
 import { FormatError } from '../src/core/shape.mjs';
 import { toItems } from '../src/core/vk-items.mjs';
@@ -24,9 +25,9 @@ function net(answer) {
   return { asked, fetchImpl };
 }
 
-test('shiftYmd: соседние дни через месяц и год', () => {
-  assert.equal(shiftYmd('20261231', 1), '20270101');
-  assert.equal(shiftYmd('20260301', -1), '20260228');
+test('shiftDay: соседние дни через месяц и год', () => {
+  assert.equal(shiftDay('20261231', 1), '20270101');
+  assert.equal(shiftDay('20260301', -1), '20260228');
 });
 
 test('ESPN: табло без списка events — ошибка формата', async () => {
