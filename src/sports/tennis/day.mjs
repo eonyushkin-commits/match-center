@@ -6,8 +6,6 @@ import { ymdIn } from '../../core/dates.mjs';
 import { expect, isObject } from '../../core/shape.mjs';
 import { createNamer, matchStreams } from './match.mjs';
 
-export { ymdIn };
-
 const PLAYERS = JSON.parse(await readFile(new URL('./players.json', import.meta.url), 'utf8')); // id ESPN → [имя, фамилия]
 // Справочник уровней турниров по сезонам (tournaments.json, правится вручную раз в год):
 // сезон → тур → номер турнира ESPN → уровень. ESPN сам уровень не отдаёт, только признак Шлема.
@@ -31,7 +29,7 @@ export function levelOf(ev, tour, seasons = SEASONS) {
 
 // Разряды — «турниры» настроек: номер → тур, вид, метка разряда в ESPN и подпись
 // (подписи те же, что в knownLeagues из defaults.json)
-export const CATEGORIES = {
+const CATEGORIES = {
   1: { tour: 'atp', doubles: false, slug: 'mens-singles', label: 'Мужчины · одиночный разряд' },
   2: { tour: 'wta', doubles: false, slug: 'womens-singles', label: 'Женщины · одиночный разряд' },
   3: { tour: 'atp', doubles: true, slug: 'mens-doubles', label: 'Мужчины · парный разряд' },

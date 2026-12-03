@@ -3,13 +3,10 @@
 import { readFile } from 'node:fs/promises';
 import { shiftDay, ymdIn } from '../../core/dates.mjs';
 import { buildDay } from './day.mjs';
-import { createFootballEspn, espnLeagues } from './espn.mjs';
-import { createFnl, fnlLeague } from './fnl.mjs';
 import { parseTeams } from './match.mjs';
 import { createFotmob } from './source.mjs';
 
 const defaults = JSON.parse(await readFile(new URL('./defaults.json', import.meta.url), 'utf8'));
-const usesFotmob = () => true;
 
 export default {
   id: 'football',
@@ -20,7 +17,7 @@ export default {
   // в настройках можно выбрать любой турнир FotMob по номеру, а не только из knownLeagues
   openLeagues: true,
   // откуда страница может брать картинки: логотипы команд и турниров
-  imageHosts: ['https://images.fotmob.com', 'https://a.espncdn.com', 'https://tv.fnl.pro'],
+  imageHosts: ['https://images.fotmob.com'],
   // слова вида спорта: счётчики диагностического отчёта и ошибки настроек
   texts: {
     leagues: 'турниров',
@@ -29,16 +26,14 @@ export default {
     aliases: 'Написания команд',
   },
 
-  createSource({ fetchImpl = fetch, nodeFetch = fetch } = {}) {
+  createSource({ fetchImpl = fetch } = {}) {
     const fotmob = createFotmob(fetchImpl);
-    const espn = createFootballEspn(nodeFetch);
-    const fnl = createFnl(fetchImpl);
     return {
-      fotmob, espn, fnl,
+      fotmob,
       async day(date, { tz, leagues }) {
         const yesterday = date === ymdIn(Date.now(), tz) ? shiftDay(date, -1) : null;
         const requests = [];
-        if (leagues.some(usesFotmob)) {
+        if (leagues.length) {
           const loadFotmob = async (day) => {
             const fm = await fotmob.day(day, tz);
             let remaining = fm.leagues.filter((league) => {
@@ -86,9 +81,7 @@ export default {
   // { data, settings, snapshot } → { leagues, stale, fetchedAt }
   buildDay: ({ data, settings, snapshot }) => buildDay({ ...data, settings, snapshot }),
   // состояние источника для отчёта: [{ name, okAt, errorAt, error }]
-  health: (source) => [
-    ...source.fotmob.health().map(({ what, ...h }) => ({ name: what, ...h })),
-  ],
+  health: (source) => source.fotmob.health().map(({ what, ...h }) => ({ name: what, ...h })),
   // заголовок эфира VK → { teams } или null
   parseTitle(title) {
     const teams = parseTeams(title);

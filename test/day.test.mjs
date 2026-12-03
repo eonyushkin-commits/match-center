@@ -1,7 +1,8 @@
 // Расписание дня из табло ESPN: разряды, день в часовом поясе, счёт по сетам, эфиры.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildDay, levelOf, toursOf, ymdIn } from '../src/sports/tennis/day.mjs';
+import { ymdIn } from '../src/core/dates.mjs';
+import { buildDay, levelOf, toursOf } from '../src/sports/tennis/day.mjs';
 import { parsePair } from '../src/sports/tennis/match.mjs';
 import { resolve } from '../src/core/settings.mjs';
 import {

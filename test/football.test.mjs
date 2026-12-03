@@ -24,16 +24,6 @@ const tmp = () => mkdtemp(path.join(os.tmpdir(), 'mc-football-'));
 const answers = (body) => async () => new Response(JSON.stringify(body));
 const changed = /изменил формат ответа \(.+\) — нужна новая версия приложения/;
 const settingsOf = (user = {}) => resolve(user, football);
-const espnMatch = (id, date) => ({
-  id: String(id), date,
-  competitions: [{
-    status: { type: { state: 'in', name: 'STATUS_FIRST_HALF', shortDetail: "31'" } },
-    competitors: [
-      { homeAway: 'home', score: '1', team: { id: '359', displayName: 'Arsenal' } },
-      { homeAway: 'away', score: '0', team: { id: '363', displayName: 'Chelsea' } },
-    ],
-  }],
-});
 
 test('FotMob: соседний день в Москве, избранное по ID FotMob и сбой источника', async () => {
   const kickoff = '2026-09-19T22:00Z';
@@ -366,7 +356,7 @@ test('сервер: расписание, настройки, турниры и 
   assert.deepEqual(calls, ['football: расписание', 'football: каналы']);
 
   const csp = (await fetch(`${url}/`)).headers.get('content-security-policy');
-  assert.match(csp, /img-src 'self' data: https:\/\/a\.espncdn\.com https:\/\/images\.fotmob\.com https:\/\/tv\.fnl\.pro;/);
+  assert.match(csp, /img-src 'self' data: https:\/\/a\.espncdn\.com https:\/\/images\.fotmob\.com;/);
 });
 
 // ---------- всё ядро с двумя видами спорта ----------

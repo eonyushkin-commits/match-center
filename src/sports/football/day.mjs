@@ -5,9 +5,9 @@ import { stageLabel } from './stage.mjs';
 
 const okTeam = (t) => isObject(t) && t.id != null && typeof t.name === 'string';
 // проверяем только матчи выбранных турниров: остальные сотни матчей дня приложению не нужны
-function checked(m, provider) {
+function checked(m) {
   expect(m?.id != null && okTeam(m.home) && okTeam(m.away) && typeof m.status?.utcTime === 'string',
-    provider, `у матча ${m?.id ?? '?'} нет команд или времени начала`);
+    'FotMob', `у матча ${m?.id ?? '?'} нет команд или времени начала`);
   return m;
 }
 
@@ -33,7 +33,7 @@ export function buildDay({ fm, ru, settings, snapshot, warnings = [] }) {
       seen.add(entry?.id);
       return true;
     }).map((entry) => {
-      const m = checked(entry, part.provider || 'FotMob');
+      const m = checked(entry);
       return {
         id: m.id,
         round: stageLabel(m.tournamentStage, part.name),
@@ -74,6 +74,4 @@ export function buildDay({ fm, ru, settings, snapshot, warnings = [] }) {
 // ids — номера, по которым сторона попадает в избранное: у команды он один
 const team = (t, ru) => ({
   id: t.id, ids: [t.id], name: ru.Participants?.[t.id] || t.name, score: t.score ?? null,
-  ...(t.espnId ? { espnId: t.espnId } : {}),
-  ...(t.fnlLogo ? { fnlLogo: t.fnlLogo } : {}),
 });
