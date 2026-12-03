@@ -1,7 +1,7 @@
 {
   "name": "match-center",
   "productName": "Матч-центр",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "Матч-центр: расписание и счёт тенниса и футбола, трансляции из VK Видео",
   "main": "src/electron/main.cjs",
   "type": "commonjs",
