@@ -16,9 +16,14 @@
   Проверки 04.12: `npm test -- --test-reporter=dot` — 192/192,
   `npm run smoke` вне песочницы — 17/17, `git diff --check` — без ошибок.
   Smoke использует подставную сеть. Ручные проверки остаются в чек-листе релиза.
-  По поручению пользователя оформляется PR из ветки `refactor/dead-code-cleanup`.
-  Для публикации установщика требуется сборка с разрешённым источником
-  футбольного расписания; текущий `main` содержит обход HTTP 401 FotMob.
+  PR №5 слит в `main` коммитом `c1f4614`. Пользователь решил оставить
+  футбольные источники как есть. Версия 3.0.5 собрана с повышением версии
+  в коммите `cec1a7b`; `npm test` — 192/192, `npm run smoke` — успешно
+  на подставной сети. `npm run dist` собрал x64 NSIS, SHA-512 из `latest.yml` —
+  `KcNnairau5mFxcYNmNAUZRb04sMEpyFiMvXLAF8nuKLskbbqam7jBT1jezZDRs+NisZNJh8OLhxb7y235y3wOw==`.
+  Опубликован [релиз 3.0.5](https://github.com/eonyushkin-commits/match-center/releases/tag/v3.0.5)
+  с тегом `v3.0.5`, установщиком, `latest.yml` и blockmap. Реальные ESPN, FotMob,
+  VK, воспроизведение видео и полный цикл автообновления в этой публикации не проверялись.
 
 - **04.12.2026 — устойчивость записи настроек в Windows исправлена.** Smoke-тест
   показал `EPERM` при атомарном `rename(settings.json.tmp, settings.json)`;
