@@ -28,6 +28,22 @@ const SCREEN_NAME = /^[\w.-]{2,64}$/;
 const THEMES = ['system', 'light', 'dark'];
 const FILTERS = ['streams', 'live', 'favorites'];
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function renameWithRetry(from, to) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      // Windows can briefly hold the destination while another reader closes it
+      // (notably during Electron smoke runs and Defender scans).
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || attempt >= 5) throw error;
+      await sleep(20 * 2 ** attempt);
+    }
+  }
+}
+
 function clamp(n, lo, hi, fallback) {
   const v = Number(n);
   return Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback;
@@ -239,7 +255,7 @@ export async function openSettings(dir, { v1Sport = defaultSport.id, importFrom 
   async function write(next) {
     const tmp = `${file}.tmp`;
     await writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`);
-    await rename(tmp, file); // целиком или никак — файл не останется наполовину записанным
+    await renameWithRetry(tmp, file); // целиком или никак — файл не останется наполовину записанным
   }
 
   try {
