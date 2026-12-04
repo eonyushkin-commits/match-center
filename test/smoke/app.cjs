@@ -246,6 +246,11 @@ app.whenReady().then(async () => {
     const row = '[data-key="m:301"]';
     await on(`document.querySelectorAll('${row} .stream[data-play]').length === 2`, 'матч НБА и оба эфира');
     assert.equal(await page('document.title'), 'Матч-центр | НБА');
+    assert.match(await page(`document.querySelector('[data-key="lg:46"] .lhead').textContent`), /Регулярный сезон/);
+    assert.match(await page(`document.querySelector('[data-key="lg:nba-cup"] .lhead').textContent`), /Кубок НБА/);
+    assert.deepEqual(await page(`[...document.querySelectorAll('[data-key="m:302"] .meta')].map((n) => n.textContent)`), ['Четвертьфинал']);
+    assert.match(await page(`document.querySelector('[data-key="lg:nba-playoffs"] .lhead').textContent`), /Плей-офф НБА/);
+    assert.deepEqual(await page(`[...document.querySelectorAll('[data-key="m:303"] .meta')].map((n) => n.textContent)`), ['Первый раунд']);
     assert.deepEqual(await page(`[...document.querySelectorAll('${row} .name')].map((n) => n.textContent)`), ['Майами Хит', 'Вашингтон Уизардс']);
     assert.deepEqual(await page(`[...document.querySelectorAll('${row} .score')].map((n) => n.textContent)`), ['82', '77']);
     assert.equal(await page(`document.querySelector('${row} .when').textContent`), 'Q3 4:03');

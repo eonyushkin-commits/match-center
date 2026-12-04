@@ -25,8 +25,17 @@ export function buildDay({ data, date, tz, settings, snapshot, now = Date.now() 
     };
   });
   matches.sort((a, b) => Number(b.timeKnown) - Number(a.timeKnown) || Date.parse(a.utcTime) - Date.parse(b.utcTime));
+  const regular = matches.filter((match) => !match.isCup && match.seasonType !== 3);
+  const cup = matches.filter((match) => match.isCup);
+  const playoffs = matches.filter((match) => !match.isCup && match.seasonType === 3);
+  // Вне регулярного сезона в обычном разделе остаются, например, предсезонка и плей-ин.
+  const regularName = regular.every((match) => match.seasonType === 2) ? 'НБА · Регулярный сезон' : 'НБА';
   return {
-    leagues: matches.length ? [{ id: 46, name: 'НБА', country: '', matches }] : [],
+    leagues: [
+      { id: 46, name: regularName, country: '', matches: regular },
+      { id: 'nba-cup', name: 'Кубок НБА', country: '', matches: cup },
+      { id: 'nba-playoffs', name: 'Плей-офф НБА', country: '', matches: playoffs },
+    ].filter((league) => league.matches.length),
     stale: data.stale, fetchedAt: data.fetchedAt, warnings: data.warnings,
   };
 }

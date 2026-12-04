@@ -5,10 +5,18 @@ import { expect } from '../../core/shape.mjs';
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
 const CANCELLED = new Set(['STATUS_CANCELED', 'STATUS_CANCELLED', 'STATUS_POSTPONED', 'STATUS_FORFEIT']);
 const CUP_ROUNDS = [
-  [/Quarterfinals/i, 'Кубок НБА · Четвертьфинал'],
-  [/Semifinals/i, 'Кубок НБА · Полуфинал'],
-  [/Championship|Finals?/i, 'Кубок НБА · Финал'],
+  [/Group (?:Play|Stage)/i, 'Групповой этап'],
+  [/Quarterfinals/i, 'Четвертьфинал'],
+  [/Semifinals/i, 'Полуфинал'],
+  [/Championship|Finals?/i, 'Финал'],
 ];
+// Коды ESPN отличаются от названий раундов НБА: QTR/SEMI — полуфинал/финал конференции.
+const PLAYOFF_ROUNDS = new Map([
+  ['RD16', 'Первый раунд'],
+  ['QTR', 'Полуфинал конференции'],
+  ['SEMI', 'Финал конференции'],
+  ['FINAL', 'Финал НБА'],
+]);
 
 function readMatch(event) {
   const game = event?.competitions?.[0];
@@ -27,7 +35,10 @@ function readMatch(event) {
     ? [status.period <= 4 ? `Q${status.period}` : `ОТ${status.period - 4}`, status.displayClock].filter(Boolean).join(' ')
     : type.shortDetail;
   const cup = game.notes?.find(({ headline }) => /^NBA Cup\b/i.test(headline))?.headline;
-  const stage = cup ? CUP_ROUNDS.find(([pattern]) => pattern.test(cup))?.[1] ?? 'Кубок НБА' : null;
+  const seasonType = event.season?.type;
+  const stage = cup
+    ? CUP_ROUNDS.find(([pattern]) => pattern.test(cup))?.[1] ?? null
+    : seasonType === 3 ? PLAYOFF_ROUNDS.get(game.type?.abbreviation) ?? null : null;
 
   function side(homeAway) {
     const competitor = game.competitors.find((c) => c?.homeAway === homeAway);
@@ -48,7 +59,8 @@ function readMatch(event) {
   }
 
   return {
-    id, utcTime, stage, home: side('home'), away: side('away'),
+    id, utcTime, stage, isCup: !!cup, seasonType,
+    home: side('home'), away: side('away'),
     timeKnown: game.timeValid !== false,
     started, finished, cancelled, liveTime: started && !finished ? liveTime : null,
     reason: type.name === 'STATUS_POSTPONED' ? 'Перенесён' : cancelled ? 'Отменён' : finished ? 'Оконч.' : null,

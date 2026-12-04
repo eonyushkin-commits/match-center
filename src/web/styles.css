@@ -211,10 +211,10 @@ textarea.field { height: auto; padding: 8px 10px; width: 100%; resize: vertical;
   .star { opacity: 1; }
 }
 @media (max-width: 430px) {
-  .bar { gap: 4px; }
-  .sports button { padding-inline: 6px; }
-  .bar > .icon-btn { width: 30px; }
-  .bar > .status { padding-inline: 6px; }
+  .bar { gap: 3px; }
+  .sports button { padding-inline: 5px; }
+  .bar > .icon-btn { width: 28px; }
+  .bar > .status { padding-inline: 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

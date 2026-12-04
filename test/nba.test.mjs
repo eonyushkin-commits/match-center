@@ -12,7 +12,7 @@ function event(id, date, state, name, extra = {}) {
     homeAway, score, team: { id, displayName: name, abbreviation },
   });
   return {
-    id: String(id), date,
+    id: String(id), date, season: { type: 2 },
     competitions: [{
       status: { period: 5, displayClock: '1:21', type: { state, name } },
       competitors: [
@@ -51,14 +51,17 @@ test('НБА: ESPN по соседним датам, местный день, н
     return Response.json(bad === date ? {} : { events: days[date] });
   } });
   const data = await source.day('20261204');
-  const { matches } = output(data).leagues[0];
+  const { leagues } = output(data);
+  const matches = leagues.flatMap((league) => league.matches);
   assert.deepEqual(asked.sort(), ['20261203', '20261204', '20261205']);
-  assert.deepEqual(matches.map((m) => m.id), [2, 1, 4, 5], 'дубли и соседний местный день исключены');
+  assert.deepEqual(leagues.map(({ name, matches }) => [name, matches.map((m) => m.id)]),
+    [['НБА · Регулярный сезон', [2, 1, 4]], ['Кубок НБА', [5]]], 'дубли и соседний местный день исключены');
   assert.deepEqual(matches.map((m) => [m.home.score, m.liveTime, m.reason]),
     [[125, 'ОТ1 1:21', null], [125, null, 'Оконч.'], [null, null, 'Перенесён'], [null, null, null]]);
   const semifinal = matches.at(-1);
   assert.deepEqual([semifinal.stage, semifinal.home.id, semifinal.away.ids, semifinal.timeKnown],
-    ['Кубок НБА · Полуфинал', null, [], false]);
+    ['Полуфинал', null, [], false]);
+  assert.deepEqual(output({ ...data, matches: data.matches.filter(({ isCup }) => isCup) }).leagues.map(({ name }) => name), ['Кубок НБА']);
   const next = output(data, undefined, SETTINGS, 'America/New_York').leagues[0].matches.find(({ id }) => id === 3);
   assert.deepEqual([next.id, next.timeKnown, next.home.score], [3, false, null]);
   await source.day('20261204');
@@ -67,9 +70,22 @@ test('НБА: ESPN по соседним датам, местный день, н
   bad = '20261203';
   source.refresh();
   const partial = await source.day('20261204');
-  assert.deepEqual(output(partial).leagues[0].matches.map((m) => m.id), [2, 1, 4, 5]);
+  assert.deepEqual(output(partial).leagues.flatMap((league) => league.matches.map((m) => m.id)), [2, 1, 4, 5]);
   assert.match(partial.warnings[0], /20261203.*показаны прежние данные.*формат/);
   assert.equal(partial.stale, null);
+});
+
+test('НБА: плей-офф с раундом и без него, плей-ин не попадает в плей-офф', async () => {
+  const date = '2026-12-04T00:30Z';
+  const events = [
+    { ...event(1, date, 'post', 'STATUS_FINAL', { type: { abbreviation: 'SEMI' } }), season: { type: 3 } },
+    { ...event(2, date, 'post', 'STATUS_FINAL'), season: { type: 3 } },
+    { ...event(3, date, 'post', 'STATUS_FINAL'), season: { type: 5 } },
+  ];
+  const source = nba.createSource({ nodeFetch: async () => Response.json({ events }) });
+  const day = output(await source.day('20261204'));
+  assert.deepEqual(day.leagues.map(({ name, matches }) => [name, matches.map(({ id, stage }) => [id, stage])]),
+    [['НБА', [[3, null]]], ['Плей-офф НБА', [[1, 'Финал конференции'], [2, null]]]]);
 });
 
 test('НБА: обе записи матча, переставленные команды, дата заголовка и избранное', async () => {
@@ -91,7 +107,8 @@ test('НБА: обе записи матча, переставленные ко�
   ];
   assert.equal(nba.parseTitle(other[1].title), null);
   const settings = { ...SETTINGS, favorites: [{ id: 27 }], favoriteMatches: [{ id: 1 }] };
-  const [match] = output(data, { streams: [b, ...other, a] }, settings).leagues[0].matches;
+  const [regular] = output(data, { streams: [b, ...other, a] }, settings).leagues;
+  const [match] = regular.matches;
   assert.deepEqual([match.home.name, match.away.name, match.favorite, match.remind],
     ['Майами Хит', 'Вашингтон Уизардс', true, true]);
   assert.deepEqual(match.streams.map(({ title }) => title), [a.title, b.title]);

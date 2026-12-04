@@ -32,11 +32,25 @@ function create(now = Date.now()) {
     match(103, 'pre', 'STATUS_SCHEDULED', side(3626, 1, []), side(2113, 2, [])),
   ] }] }] };
 
-  const nbaBoard = { events: [{ id: '301', date: new Date(kickoff[301]).toISOString(), competitions: [{
+  const nbaBoard = { events: [{ id: '301', date: new Date(kickoff[301]).toISOString(), season: { type: 2 }, competitions: [{
     status: { period: 3, displayClock: '4:03', type: { name: 'STATUS_IN_PROGRESS', state: 'in' } },
     competitors: [
       { homeAway: 'home', score: '82', team: { id: '14', displayName: 'Miami Heat' } },
       { homeAway: 'away', score: '77', team: { id: '27', displayName: 'Washington Wizards' } },
+    ],
+  }] }, { id: '302', date: new Date(kickoff[301] + HOUR).toISOString(), season: { type: 2 }, competitions: [{
+    notes: [{ headline: 'NBA Cup - Quarterfinals' }],
+    status: { type: { name: 'STATUS_SCHEDULED', state: 'pre' } },
+    competitors: [
+      { homeAway: 'home', team: { id: '1', displayName: 'Atlanta Hawks' } },
+      { homeAway: 'away', team: { id: '6', displayName: 'Dallas Mavericks' } },
+    ],
+  }] }, { id: '303', date: new Date(kickoff[301] + 2 * HOUR).toISOString(), season: { type: 3 }, competitions: [{
+    type: { abbreviation: 'RD16' },
+    status: { type: { name: 'STATUS_SCHEDULED', state: 'pre' } },
+    competitors: [
+      { homeAway: 'home', team: { id: '2', displayName: 'Boston Celtics' } },
+      { homeAway: 'away', team: { id: '18', displayName: 'New York Knicks' } },
     ],
   }] }] };
 
