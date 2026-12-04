@@ -81,6 +81,6 @@ test('в общем ядре нет слов конкретного вида с�
   const dir = new URL('../src/core/', import.meta.url);
   for (const name of readdirSync(dir)) {
     const text = readFileSync(new URL(name, dir), 'utf8');
-    assert.doesNotMatch(text, /espn|tennis|fotmob|football|players\.json|tournaments\.json/i, name);
+    assert.doesNotMatch(text, /espn|tennis|fotmob|football|\bnba\b|got_ball|all_about_nba|players\.json|tournaments\.json/i, name);
   }
 });

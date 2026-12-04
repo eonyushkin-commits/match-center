@@ -14,7 +14,7 @@ const VK_TOKEN_DELAY_MS = 3000; // первое чтение каналов тя
 function create(now = Date.now()) {
   // время матчей — от полудня сегодняшнего дня: расписание не зависит от того, в котором часу идёт проверка
   const noon = new Date(now).setHours(12, 0, 0, 0);
-  const kickoff = { 101: noon, 102: noon - 3 * HOUR, 103: noon + 3 * HOUR, 201: noon, 202: noon - 3 * HOUR, 203: noon + 3 * HOUR };
+  const kickoff = { 101: noon, 102: noon - 3 * HOUR, 103: noon + 3 * HOUR, 201: noon, 202: noon - 3 * HOUR, 203: noon + 3 * HOUR, 301: noon };
   const side = (id, order, games) => ({
     id: String(id), order,
     athlete: { displayName: PLAYERS[id], shortName: `${PLAYERS[id][0]}. ${PLAYERS[id].split(' ')[1]}`, flag: { href: 'https://a.espncdn.com/i/teamlogos/countries/500/xx.png' } },
@@ -31,6 +31,14 @@ function create(now = Date.now()) {
     match(102, 'post', 'STATUS_FINAL', { ...side(3038, 1, [6, 6]), winner: true }, { ...side(1797, 2, [3, 4]), winner: false }),
     match(103, 'pre', 'STATUS_SCHEDULED', side(3626, 1, []), side(2113, 2, [])),
   ] }] }] };
+
+  const nbaBoard = { events: [{ id: '301', date: new Date(kickoff[301]).toISOString(), competitions: [{
+    status: { period: 3, displayClock: '4:03', type: { name: 'STATUS_IN_PROGRESS', state: 'in' } },
+    competitors: [
+      { homeAway: 'home', score: '82', team: { id: '14', displayName: 'Miami Heat' } },
+      { homeAway: 'away', score: '77', team: { id: '27', displayName: 'Washington Wizards' } },
+    ],
+  }] }] };
 
   const fotmob = {
     '/api/data/allLeagues': { international: [{ ccode: 'INT', localizedName: 'Международный', leagues: [{ id: 42, localizedName: 'Лига Чемпионов' }] }], countries: [{ ccode: 'RUS', localizedName: 'Россия', leagues: [{ id: 338, localizedName: 'ФНЛ' }] }] },
@@ -57,6 +65,8 @@ function create(now = Date.now()) {
     sportcast_tennis: [video(2, 1, 'Мирра Андреева – Диана Шнайдер / Итоговый турнир WTA / Групповой этап', { live_status: 'started', date: sec(kickoff[101] - 5 * MIN), spectators: 300 })],
   };
   videos.englishaccent = [video(5, 1, 'Арсенал — Челси | АПЛ', { live_status: 'started', date: sec(kickoff[201] - 20 * MIN), spectators: 800 })];
+  videos.got_ball = [video(6, 1, 'Майами — Вашингтон | Сезон НБА 2026/27', { live_status: 'started', date: sec(kickoff[301] - 5 * MIN) })];
+  videos.all_about_nba = [video(7, 1, 'НБА 26/27: Вашингтон - Майами | AANBA', { live_status: 'started', date: sec(kickoff[301]) })];
   const other = [video(9, 9, 'Обзор дня', { live_status: 'postlive' })]; // без игроков — в эфиры не попадёт
 
   const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -73,6 +83,10 @@ function create(now = Date.now()) {
     const u = new URL(String(url));
     fetch.asked.push(u.hostname === 'api.vkvideo.ru' ? `vk:${/@([\w.-]+)\/lives/.exec(new URLSearchParams(init.body).get('url'))?.[1]}` : u.hostname);
     if (u.hostname === 'site.api.espn.com') {
+      if (u.pathname.endsWith('/basketball/nba/scoreboard')) {
+        fetch.asked.push('espn:nba');
+        return json(nbaBoard);
+      }
       const tour = /\/tennis\/(\w+)\/scoreboard$/.exec(u.pathname)?.[1];
       if (tour) return json(tour === 'wta' ? board : { events: [] });
     }
