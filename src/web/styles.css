@@ -210,6 +210,12 @@ textarea.field { height: auto; padding: 8px 10px; width: 100%; resize: vertical;
   .streams { grid-column: 1 / 3; }
   .star { opacity: 1; }
 }
+@media (max-width: 430px) {
+  .bar { gap: 4px; }
+  .sports button { padding-inline: 6px; }
+  .bar > .icon-btn { width: 30px; }
+  .bar > .status { padding-inline: 6px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

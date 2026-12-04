@@ -127,7 +127,7 @@ test('футбол: фильтры, поиск и избранное работ�
 test('страница импортирует только файлы, которые отдаёт сервер: модули видов спорта лежат в sports/', async () => {
   const web = new URL('../src/web/', import.meta.url);
   const names = (await readdir(new URL('sports/', web))).sort();
-  assert.deepEqual(names, ['football.mjs', 'index.mjs', 'parts.mjs', 'tennis.mjs']);
+  assert.deepEqual(names, ['football.mjs', 'index.mjs', 'nba.mjs', 'parts.mjs', 'tennis.mjs']);
   for (const name of names) {
     const text = await readFile(new URL(`sports/${name}`, web), 'utf8');
     for (const [, dep] of text.matchAll(/from '([^']+)'/g)) assert.match(dep, /^\.\.?\/[\w-]+\.mjs$/, `${name}: ${dep}`);

@@ -1,0 +1,9 @@
+{
+  "channels": [
+    { "screenName": "got_ball", "label": "Взял Мяч" },
+    { "screenName": "all_about_nba", "label": "All About NBA" }
+  ],
+  "leagues": [46],
+  "knownLeagues": [{ "id": 46, "name": "НБА" }],
+  "teamAliases": {}
+}

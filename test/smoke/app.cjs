@@ -188,7 +188,7 @@ app.whenReady().then(async () => {
   });
 
   await step('переключатель: футбол — расписание FotMob и эфиры футбольных каналов, свои настройки; обратно — теннис', async () => {
-    assert.deepEqual(await page(`[...document.querySelectorAll('#sports [data-sport]')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : ''))`), ['Теннис*', 'Футбол']);
+    assert.deepEqual(await page(`[...document.querySelectorAll('#sports [data-sport]')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : ''))`), ['Теннис*', 'Футбол', 'НБА']);
     assert.equal(await page('document.title'), 'Матч-центр | Теннис');
     assert.ok(!fake.asked.includes('www.fotmob.com') && !fake.asked.includes('vk:englishaccent'), 'пока открыт теннис, футбол не спрашиваем');
     await click('#sports [data-sport="football"]');
@@ -205,7 +205,7 @@ app.whenReady().then(async () => {
     // каналы футбола начинают читаться только сейчас: эфир появляется сам
     await on(`!!document.querySelector('[data-key="live:-201"] .stream[data-play]')`, 'эфир футбольного матча');
     assert.ok(fake.asked.includes('vk:englishaccent'));
-    assert.match(await page(`document.querySelector('#foot').textContent`), /счёт FotMob от \d\d:\d\d ·.*1 2 вид спорта/);
+    assert.match(await page(`document.querySelector('#foot').textContent`), /счёт FotMob от \d\d:\d\d ·.*1 2 3 вид спорта/);
     // настройки — футбольные: четыре канала, турниры, добавление по номеру с названием из справочника
     await click('#open-settings');
     assert.deepEqual(await page(`[...document.querySelectorAll('#settings h3')].map((h) => h.textContent)`),
@@ -236,6 +236,35 @@ app.whenReady().then(async () => {
     assert.equal(await page(`document.querySelectorAll('[data-key^="m:2"]').length`), 0);
     await sleep(1500);
     assert.ok(!fake.asked.slice(asked).some((a) => a === 'vk:englishaccent' || a === 'vk:pl_forever'), 'каналы футбола после переключения больше не читаются');
+  });
+
+  await step('НБА: клавиша 3, счёт ESPN, эфиры двух каналов VK и отдельное окно плеера', async () => {
+    assert.ok(!fake.asked.some((a) => ['espn:nba', 'vk:got_ball', 'vk:all_about_nba'].includes(a)));
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: '3' });
+    win.webContents.sendInputEvent({ type: 'char', keyCode: '3' });
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: '3' });
+    const row = '[data-key="m:301"]';
+    await on(`document.querySelectorAll('${row} .stream[data-play]').length === 2`, 'матч НБА и оба эфира');
+    assert.equal(await page('document.title'), 'Матч-центр | НБА');
+    assert.deepEqual(await page(`[...document.querySelectorAll('${row} .name')].map((n) => n.textContent)`), ['Майами Хит', 'Вашингтон Уизардс']);
+    assert.deepEqual(await page(`[...document.querySelectorAll('${row} .score')].map((n) => n.textContent)`), ['82', '77']);
+    assert.equal(await page(`document.querySelector('${row} .when').textContent`), 'Q3 4:03');
+    assert.ok(['espn:nba', 'vk:got_ball', 'vk:all_about_nba'].every((a) => fake.asked.includes(a)));
+    const [width, height] = win.getSize();
+    try {
+      win.setSize(380, height);
+      await on('innerWidth <= 380', 'узкое окно');
+      assert.ok(await page(`document.querySelector('#sports').getBoundingClientRect().right
+        <= document.querySelector('#status').getBoundingClientRect().left`), 'три вкладки не перекрывают кнопки');
+    } finally {
+      win.setSize(width, height);
+    }
+    await click(`${row} .stream[data-play]`);
+    const nbaPlayer = () => players().find((w) => /oid=-6&id=1&/.test(w.webContents.getURL()));
+    await until('плеер первого канала НБА', nbaPlayer);
+    nbaPlayer().close();
+    await click('#sports [data-sport="tennis"]');
+    await on(`!!document.querySelector('[data-key="m:101"]')`, 'обратно в теннис');
   });
 
   await step('настройки открываются сразу: пять каналов и четыре разряда', async () => {
