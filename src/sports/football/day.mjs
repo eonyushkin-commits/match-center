@@ -49,7 +49,7 @@ export function buildDay({ fm, ru, settings, snapshot, warnings = [] }) {
         // избранный: одна из команд в избранном или сам матч отмечен колокольчиком
         remind: favoriteMatches.has(m.id),
         favorite: favorites.has(m.home.id) || favorites.has(m.away.id) || favoriteMatches.has(m.id),
-        streams: matchStreams(m, namesOf(m.home), namesOf(m.away), snapshot.streams),
+        streams: matchStreams(m, namesOf(m.home), namesOf(m.away), snapshot.streams, id),
       };
     }));
     if (list.length > 1) matches.sort((a, b) => Date.parse(a.utcTime) - Date.parse(b.utcTime));

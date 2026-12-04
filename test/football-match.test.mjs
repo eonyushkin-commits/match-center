@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import football from '../src/sports/football/index.mjs';
 import { createNamer, matchStreams, nameScore, norm, parseTeams } from '../src/sports/football/match.mjs';
 
 // Заголовки — настоящие, с каналов в сентябре 2026
@@ -14,6 +15,12 @@ test('parseTeams: команды в любой части заголовка', (
   assert.deepEqual(parseTeams('Интер Майами × Коламбус Крю'), ['интер майами', 'коламбус крю']);
   assert.equal(parseTeams('Эксетер Сити | обзор'), null, 'x внутри слова — не разделитель');
   assert.equal(parseTeams('Обзор тура | АПЛ'), null);
+});
+
+test('parseTeams: турнир до или после пары в заголовках Vital Sport', () => {
+  assert.deepEqual(parseTeams('Футбол. Рексхэм - Портсмут. Английский Чемпионшип'), ['рексхэм', 'портсмут']);
+  assert.deepEqual(parseTeams('Футбол. Английский Чемпионшип.\nЛинкольн - Бёрнли'), ['линкольн', 'бернли']);
+  assert.deepEqual(parseTeams('Футбол | Зиря - Сабах | Азербайджанская Премьер-Лига, тур 14'), ['зиря', 'сабах']);
 });
 
 test('norm: ё, регистр и знаки', () => {
@@ -55,6 +62,19 @@ test('matchStreams: находит эфир, в том числе по алиа�
     stream('Юнайтед — Сити | дерби'),
   ]);
   assert.deepEqual(found.map((s) => s.title), ['Фулхэм — Манчестер Юнайтед | АПЛ 5 тур', 'МЮ – Фулхэм | повтор']);
+});
+
+test('matchStreams: штатные алиасы Vital Sport привязывают эфир к указанному турниру', () => {
+  const m = {
+    home: { id: 10004, name: 'Millwall' },
+    away: { id: 10172, name: 'Queens Park Rangers' },
+    status: { utcTime: '2026-11-21T15:00:00Z' },
+  };
+  const namesOf = createNamer({ Participants: { 10004: 'Миллуолл', 10172: 'КПР' } }, football.defaults.teamAliases);
+  const broadcast = stream('Футбол. Миллуолл - Куинз Парк Рейнджерс. Английский Чемпионшип', { time: Date.parse('2026-11-21T08:51:00Z') });
+  const cup = stream('Футбол. Куинз Парк Рейнджерс - Миллуол. Кубок английской лиги', { time: Date.parse('2026-11-18T19:45:00Z') });
+  const found = matchStreams(m, namesOf(m.home), namesOf(m.away), [broadcast, cup], 48);
+  assert.deepEqual(found.map((s) => s.url), [broadcast.url]);
 });
 
 test('matchStreams: резерв у завершённого матча и эфиры не того времени отбрасываются', () => {
