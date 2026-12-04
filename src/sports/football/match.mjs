@@ -13,7 +13,13 @@ export function parseTeams(title) {
   for (const seg of String(title ?? '').split('|')) {
     const parts = seg.split(/\s+(?:—|–|-|vs\.?|против|x|х|×)\s+/i);
     if (parts.length !== 2) continue;
-    const teams = parts.map((p) => norm(p.replace(/\(.*?\)|\d+\s*:\s*\d+/g, '')));
+    // Vital Sport: «Футбол. [Турнир.] Команда — Команда. Турнир».
+    // Без префикса и суффикса короткое название в эфире сравнивается с полным названием клуба.
+    const footballPrefix = /^\s*футбол\s*\.\s*/i;
+    const names = footballPrefix.test(parts[0])
+      ? [parts[0].replace(footballPrefix, '').split(/\.\s+/).at(-1), parts[1].split(/\.\s+/, 1)[0]]
+      : parts;
+    const teams = names.map((p) => norm(p.replace(/\(.*?\)|\d+\s*:\s*\d+/g, '')));
     if (teams.every(Boolean)) return teams;
   }
   return null;
@@ -59,12 +65,26 @@ export function createNamer(ru, aliases = {}) {
 
 const best = (names, s) => Math.max(0, ...names.map((n) => nameScore(n, s)));
 const DAY = 24 * 3600e3;
-export function matchStreams(match, homeNames, awayNames, streams) {
+// Те же команды могут сыграть в чемпионате и кубке в течение пятидневного окна.
+// Учитываем только явно названные турниры, остальные заголовки не ограничиваем.
+const ENGLISH_LEAGUES = [
+  [47, /английская\s+премьер[-\s]+лига/i],
+  [48, /английский\s+чемпионшип/i],
+  [132, /кубок\s+англии/i],
+  [133, /кубок\s+английской\s+лиги/i],
+];
+
+export function matchStreams(match, homeNames, awayNames, streams, leagueId) {
   const kickoff = Date.parse(match.status.utcTime);
   return streams
     // time — дата создания эфира: некоторые каналы создают его за несколько дней до матча.
     // time === null — VK не прислал дату, проверяем только названия.
     .filter((s) => s.teams && (s.time === null || (s.time > kickoff - 5 * DAY && s.time < kickoff + 6 * 3600e3)))
+    .filter((s) => {
+      if (leagueId == null) return true;
+      const competition = ENGLISH_LEAGUES.find(([, pattern]) => pattern.test(s.title));
+      return !competition || competition[0] === leagueId;
+    })
     .map((s) => {
       const [a, b] = s.teams;
       const straight = Math.min(best(homeNames, a), best(awayNames, b));
