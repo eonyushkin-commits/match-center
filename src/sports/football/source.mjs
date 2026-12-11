@@ -8,9 +8,11 @@ import { createHash } from 'node:crypto';
 const need = (ok, what) => expect(ok, 'FotMob', what);
 const FOTMOB = 'https://www.fotmob.com';
 const initialAuth = {
-  foo: 'production:9b6849a4c9fa5ef19091f4105717770b5bf48748',
-  buildTime: '1796312866257',
-  salt: '446ec1996a129d75e5b7d5377d0ef13c00a40488431f14a5e2d6640272c3f65d',
+  // FotMob rotated the client constants on 11.12.2026. Keep these values as
+  // the fast path, then refresh them from the current app chunk after 401.
+  foo: 'production:12e0674bca18c962a5de820f7cd742ffe27ff975',
+  buildTime: '1796979466816',
+  salt: '9a1cd6f1cb9a4f0e15dcec60c1e9276173bf331d861587e46a83b300940618b5',
 };
 
 const relativeUrl = (url) => {
@@ -28,15 +30,19 @@ async function authFromBundle(fetchImpl) {
   const home = await fetchImpl(`${FOTMOB}/`);
   if (!home.ok) throw new Error(`FotMob ответил ${home.status}`);
   const html = await home.text();
-  const app = html.match(/src="([^"']*_app-[^"']+\.js)"/i)?.[1];
+  const app = html.match(/(?:src|href)=["']([^"']*(?:_app|app)[^"']+\.js(?:\?[^"']*)?)["']/i)?.[1];
   need(app, 'на странице не найден _app-бандл');
   const bundle = await fetchImpl(new URL(app, FOTMOB).href);
   if (!bundle.ok) throw new Error(`FotMob ответил ${bundle.status}`);
   const js = await bundle.text();
-  const values = js.match(/foo:"(production:[0-9a-f]+)",buildTime:"([^"]+)"/i);
-  const secret = js.match(/JSON\.stringify\([^)]*\)([0-9a-f]{64})/i);
-  need(values && secret, 'в _app-бандле не найдены значения подписи');
-  return { foo: values[1], buildTime: values[2], salt: secret[1] };
+  // Minification changed several times recently. The values are stable, while
+  // whitespace, property order and the expression around the salt are not.
+  const foo = js.match(/production:[0-9a-f]{40}/i)?.[0];
+  const buildTime = js.match(/buildTime\s*[:=]\s*["'](\d{10,})["']/i)?.[1];
+  const salt = js.match(/JSON\.stringify\([^)]*\)\s*\+\s*["']([0-9a-f]{64})["']/i)?.[1]
+    || js.match(/(?:salt|secret)\s*[:=]\s*["']([0-9a-f]{64})["']/i)?.[1];
+  need(foo && buildTime && salt, 'в _app-бандле не найдены значения подписи');
+  return { foo, buildTime, salt };
 }
 
 export function createFotmob(fetchImpl = fetch) {

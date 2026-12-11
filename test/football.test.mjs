@@ -84,6 +84,23 @@ test('FotMob: расписание без списка leagues, названия
   await assert.rejects(f.leagues(), changed);
 });
 
+test('FotMob: после 401 перечитывает параметры из изменившегося app-бандла', async () => {
+  const calls = [];
+  const app = '<script src="/_next/static/chunks/app-rotated.js"></script>';
+  const js = 'buildTime : "1796979466816"; foo : "production:12e0674bca18c962a5de820f7cd742ffe27ff975"; JSON.stringify(body)+"9a1cd6f1cb9a4f0e15dcec60c1e9276173bf331d861587e46a83b300940618b5"';
+  const f = createFotmob(async (url, options) => {
+    calls.push([String(url), options?.headers?.['x-mas']]);
+    if (String(url) === 'https://www.fotmob.com/') return new Response(app);
+    if (String(url).endsWith('app-rotated.js')) return new Response(js);
+    if (calls.length === 1) return new Response(null, { status: 401, headers: { 'x-mas-rejected': 'bad-signature' } });
+    return new Response(JSON.stringify({ leagues: [] }));
+  });
+  const result = await f.day('20261211', 'UTC');
+  assert.deepEqual(result.leagues, []);
+  assert.equal(calls.length, 4);
+  assert.notEqual(calls[0][1], calls[2][1]);
+});
+
 test('FotMob: день за пределами расписания (null) — просто без матчей', async () => {
   const day = await createFotmob(answers(null)).day('20270715', 'Europe/Moscow');
   assert.deepEqual(day.leagues, []);
