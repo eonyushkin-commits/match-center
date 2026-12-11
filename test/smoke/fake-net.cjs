@@ -54,20 +54,22 @@ function create(now = Date.now()) {
     ],
   }] }] };
 
-  const fotmob = {
-    '/api/data/allLeagues': { international: [{ ccode: 'INT', localizedName: 'Международный', leagues: [{ id: 42, localizedName: 'Лига Чемпионов' }] }], countries: [{ ccode: 'RUS', localizedName: 'Россия', leagues: [{ id: 338, localizedName: 'ФНЛ' }] }] },
-    '/api/translationmapping': { Participants: { 359: 'Арсенал', 363: 'Челси', 364: 'Ливерпуль', 368: 'Эвертон', 370: 'Фулхэм', 337: 'Брентфорд', 267: 'Спартак Кострома', 20: 'СКА-Хабаровск' }, TournamentTemplates: { 47: 'Премьер-лига', 338: 'ФНЛ' }, CountryCodes: { ENG: 'Англия', RUS: 'Россия' } },
-  };
-  const footballFotmob = { leagues: [
-    { id: 47, name: 'Premier League', ccode: 'ENG', matches: [
-      { id: -201, tournamentStage: '14', home: { id: 359, name: 'Арсенал', score: 1 }, away: { id: 363, name: 'Челси', score: 0 }, status: { utcTime: new Date(kickoff[201]).toISOString(), started: true, finished: false, cancelled: false, liveTime: { short: '31’' } } },
-      { id: -202, tournamentStage: '14', home: { id: 364, name: 'Ливерпуль', score: 2 }, away: { id: 368, name: 'Эвертон', score: 1 }, status: { utcTime: new Date(kickoff[202]).toISOString(), started: true, finished: true, cancelled: false, reason: { short: 'FT' } } },
-      { id: -203, tournamentStage: '14', home: { id: 370, name: 'Фулхэм', score: null }, away: { id: 337, name: 'Брентфорд', score: null }, status: { utcTime: new Date(kickoff[203]).toISOString(), started: false, finished: false, cancelled: false } },
-    ] },
-    { id: 338, name: 'ФНЛ', ccode: 'RUS', matches: [
-      { id: -1000000007324, tournamentStage: '21', home: { id: 267, name: 'Спартак Кострома', score: 2 }, away: { id: 20, name: 'СКА-Хабаровск', score: 1 }, status: { utcTime: new Date(kickoff[202]).toISOString(), started: true, finished: true, cancelled: false, reason: { short: 'FT' } } },
-    ] },
+  const club = (homeAway, id, displayName, score) => ({ homeAway, team: { id, displayName }, score });
+  const soccer = (id, state, shortDetail, home, away) => ({
+    id: String(id), date: new Date(kickoff[id]).toISOString(),
+    competitions: [{ competitors: [home, away], status: { type: { state, shortDetail } } }],
+  });
+  const footballBoard = { events: [
+    soccer(201, 'in', '31’', club('home', '359', 'Arsenal', '1'), club('away', '363', 'Chelsea', '0')),
+    soccer(202, 'post', 'FT', club('home', '364', 'Liverpool', '2'), club('away', '368', 'Everton', '1')),
+    soccer(203, 'pre', '', club('home', '370', 'Fulham'), club('away', '337', 'Brentford')),
   ] };
+  const fnl = {
+    leagueId: 100, matchId: 7324, date: new Date(noon - 2 * HOUR).toISOString(),
+    home: { id: 267, title: 'Спартак Кострома', score: 2 },
+    guest: { id: 20, title: 'СКА-Хабаровск', score: 1 },
+    tour: { number: 21 }, status: 'FINISHED',
+  };
 
   const sec = (ms) => Math.floor(ms / 1000);
   const video = (owner, id, title, o) => ({ owner_id: -owner, id, title, date: sec(noon - 60 * MIN), player: `https://vkvideo.ru/video_ext.php?oid=-${owner}&id=${id}&hash=smoke`, ...o });
@@ -103,12 +105,16 @@ function create(now = Date.now()) {
       }
       const tour = /\/tennis\/(\w+)\/scoreboard$/.exec(u.pathname)?.[1];
       if (tour) return json(tour === 'wta' ? board : { events: [] });
+      if (u.pathname.includes('/soccer/')) {
+        fetch.asked.push('espn:football');
+        return json(u.pathname.endsWith('/eng.1/scoreboard') ? footballBoard : { events: [] });
+      }
     }
-    if (u.hostname === 'www.fotmob.com' && u.pathname === '/api/data/matches') {
-      fetch.asked.push('fotmob:day');
-      return json(footballFotmob);
+    if (u.hostname === 'tv.fnl.pro' && u.pathname === '/calendar') {
+      const initialWeek = u.searchParams.get('date');
+      const row = `1a:${JSON.stringify(['$', '$L2d', null, { initialWeek, initial: { days: [{ matches: [fnl] }] } }])}\n`;
+      return new Response(`<script>self.__next_f.push(${JSON.stringify([1, row])})</script>`);
     }
-    if (u.hostname === 'www.fotmob.com' && fotmob[u.pathname]) return json(fotmob[u.pathname]);
     if (u.hostname === 'login.vk.ru') {
       if (!tokenAsked) await new Promise((r) => setTimeout(r, VK_TOKEN_DELAY_MS));
       tokenAsked = true;

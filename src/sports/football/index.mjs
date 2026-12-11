@@ -1,23 +1,24 @@
-// Футбольное расписание и счёт читаются из FotMob.
+// Английские турниры читаются из ESPN, Лига PARI — из ФНЛ ТВ.
 // Общее ядро (src/core) знает о виде спорта только то, что перечислено в этом описании.
 import { readFile } from 'node:fs/promises';
 import { shiftDay, ymdIn } from '../../core/dates.mjs';
 import { buildDay } from './day.mjs';
 import { parseTeams } from './match.mjs';
-import { createFotmob } from './source.mjs';
+import { createFootballEspn, espnLeagues } from './espn.mjs';
+import { createFnl, fnlLeague } from './fnl.mjs';
 
 const defaults = JSON.parse(await readFile(new URL('./defaults.json', import.meta.url), 'utf8'));
 
 export default {
   id: 'football',
   label: 'Футбол',
-  sourceName: 'FotMob',
+  sourceName: 'ESPN / ФНЛ ТВ',
   // каналы VK, турниры и написания команд по умолчанию
   defaults,
-  // в настройках можно выбрать любой турнир FotMob по номеру, а не только из knownLeagues
+  // Сохраняем ранее выбранные номера в настройках, включая недоступные турниры.
   openLeagues: true,
   // откуда страница может брать картинки: логотипы команд и турниров
-  imageHosts: ['https://images.fotmob.com'],
+  imageHosts: ['https://a.espncdn.com', 'https://tv.fnl.pro'],
   // слова вида спорта: счётчики диагностического отчёта и ошибки настроек
   texts: {
     leagues: 'турниров',
@@ -26,32 +27,16 @@ export default {
     aliases: 'Написания команд',
   },
 
-  createSource({ fetchImpl = fetch } = {}) {
-    const fotmob = createFotmob(fetchImpl);
+  createSource({ fetchImpl = fetch, nodeFetch = fetch } = {}) {
+    const espn = createFootballEspn(nodeFetch);
+    const fnl = createFnl(fetchImpl);
     return {
-      fotmob,
+      espn, fnl,
       async day(date, { tz, leagues }) {
         const yesterday = date === ymdIn(Date.now(), tz) ? shiftDay(date, -1) : null;
-        const requests = [];
-        if (leagues.length) {
-          const loadFotmob = async (day) => {
-            const fm = await fotmob.day(day, tz);
-            let remaining = fm.leagues.filter((league) => {
-              const id = league.primaryId ?? league.id;
-              return leagues.includes(id);
-            });
-            if (day === yesterday) {
-              remaining = remaining.map((league) => ({
-                ...league, matches: (league.matches || []).filter(({ status }) =>
-                  status?.started && !status.finished && !status.cancelled),
-              })).filter((league) => league.matches.length);
-            }
-            const ru = remaining.length ? await fotmob.names().catch(() => ({})) : {};
-            return { ...fm, leagues: remaining, ru };
-          };
-          requests.push({ name: 'Турниры FotMob', load: loadFotmob(date) });
-          if (yesterday) requests.push({ name: 'Вчерашние матчи FotMob', load: loadFotmob(yesterday) });
-        }
+        const requests = defaults.knownLeagues.filter(({ id }) => leagues.includes(id) && espnLeagues.has(id))
+          .map((league) => ({ name: league.name, load: espn.league(league, date, tz, yesterday) }));
+        if (leagues.includes(fnlLeague)) requests.push({ name: 'Лига PARI', load: fnl.day(date, tz) });
         const results = await Promise.allSettled(requests.map(({ load }) => load));
         const parts = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
         if (!parts.length && results.length) throw results[0].reason;
@@ -64,16 +49,19 @@ export default {
           if (!stale && result.value.stale) return [`${label} — показаны прежние данные. ${result.value.stale.message}`];
           return [];
         });
+        const unsupported = leagues.filter((id) => !espnLeagues.has(id) && id !== fnlLeague);
+        if (unsupported.length) warnings.push(`Нет источника для турниров № ${unsupported.join(', ')}`);
         return {
           fm: {
             leagues: parts.flatMap((part) => part.leagues), stale,
             fetchedAt: parts.length ? Math.min(...parts.map((part) => part.fetchedAt)) : null,
           },
-          ru: parts.find((part) => part.ru?.Participants)?.ru || {}, warnings,
+          ru: {}, warnings,
         };
       },
       refresh() {
-        fotmob.refresh();
+        espn.refresh();
+        fnl.refresh();
       },
     };
   },
@@ -81,23 +69,10 @@ export default {
   // { data, settings, snapshot } → { leagues, stale, fetchedAt }
   buildDay: ({ data, settings, snapshot }) => buildDay({ ...data, settings, snapshot }),
   // состояние источника для отчёта: [{ name, okAt, errorAt, error }]
-  health: (source) => source.fotmob.health().map(({ what, ...h }) => ({ name: what, ...h })),
+  health: (source) => [...source.espn.health(), ...source.fnl.health()],
   // заголовок эфира VK → { teams } или null
   parseTitle(title) {
     const teams = parseTeams(title);
     return teams ? { teams } : null;
-  },
-  // Русские названия всех турниров FotMob для выбора в настройках: { номер: «Россия · ФНЛ» },
-  // у международных — без страны
-  async leagueCatalog(source) {
-    const j = await source.fotmob.leagues();
-    const names = {};
-    for (const g of [...(j.international || []), ...(j.countries || [])]) {
-      for (const l of g.leagues || []) {
-        const name = l.localizedName || l.name;
-        names[l.id] = g.ccode === 'INT' ? name : `${g.localizedName || g.name} · ${name}`;
-      }
-    }
-    return names;
   },
 };

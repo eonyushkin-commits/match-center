@@ -1,4 +1,4 @@
-// Сопоставление заголовков VK-эфиров с матчами FotMob.
+// Сопоставление заголовков VK-эфиров с футбольными матчами.
 // Нечёткое сравнение (dice: опечатки, «Миллуол»/«Миллуолл») и порядок эфиров — общие, из core/matching.mjs.
 import { dice, streamOrder } from '../../core/matching.mjs';
 
@@ -35,7 +35,7 @@ const GENERIC = new Set([
 ]);
 const specific = (words) => words.some((w) => !GENERIC.has(w));
 
-// a — название из FotMob, b — половина заголовка эфира (может содержать лишние слова)
+// a — название из расписания, b — половина заголовка эфира (может содержать лишние слова)
 export function nameScore(a, b) {
   if (!a || !b) return 0;
   if (a === b) return 1;
@@ -53,7 +53,7 @@ export function nameScore(a, b) {
   return score;
 }
 
-// Все варианты названия команды: русское из FotMob, английские и алиасы из настроек
+// Все варианты названия команды из расписания, словаря и настроек.
 export function createNamer(ru, aliases = {}) {
   const aliasIndex = new Map(Object.entries(aliases).map(([k, v]) => [norm(k), v.map(norm)]));
   return (team) => {

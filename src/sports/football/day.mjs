@@ -7,11 +7,11 @@ const okTeam = (t) => isObject(t) && t.id != null && typeof t.name === 'string';
 // проверяем только матчи выбранных турниров: остальные сотни матчей дня приложению не нужны
 function checked(m) {
   expect(m?.id != null && okTeam(m.home) && okTeam(m.away) && typeof m.status?.utcTime === 'string',
-    'FotMob', `у матча ${m?.id ?? '?'} нет команд или времени начала`);
+    'Футбольный источник', `у матча ${m?.id ?? '?'} нет команд или времени начала`);
   return m;
 }
 
-// fm — расписание дня (fotmob.day), ru — русские названия (fotmob.names)
+// fm — расписание дня, ru — словари названий, если их передал источник.
 export function buildDay({ fm, ru, settings, snapshot, warnings = [] }) {
   const order = settings.leagues;
   const favorites = new Set(settings.favorites.map((f) => f.id));
@@ -74,4 +74,6 @@ export function buildDay({ fm, ru, settings, snapshot, warnings = [] }) {
 // ids — номера, по которым сторона попадает в избранное: у команды он один
 const team = (t, ru) => ({
   id: t.id, ids: [t.id], name: ru.Participants?.[t.id] || t.name, score: t.score ?? null,
+  ...(t.espnId ? { espnId: t.espnId } : {}),
+  ...(t.fnlLogo ? { fnlLogo: t.fnlLogo } : {}),
 });

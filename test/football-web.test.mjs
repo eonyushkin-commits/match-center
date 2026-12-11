@@ -10,7 +10,7 @@ import tennisView from '../src/web/sports/tennis.mjs';
 import { emptyHtml, footHtml, notices, rowHtml, sectionHeadHtml, sportTabsHtml } from '../src/web/view.mjs';
 import { sports } from '../src/sports/index.mjs';
 
-const team = (id, name, score = null) => ({ id, ids: [id], name, score });
+const team = (id, name, score = null) => ({ id, ids: [id], name, score, espnId: id });
 const match = (o = {}) => ({
   id: 7, utcTime: '2026-09-20T14:00:00Z', timeKnown: true, started: false, finished: false, cancelled: false,
   liveTime: null, reason: null, home: team(1, 'Фулхэм'), away: team(2, 'Манчестер Юнайтед'), streams: [], ...o,
@@ -33,7 +33,7 @@ test('у каждого вида спорта из ядра есть описа�
 test('футбол, rowHtml: логотипы, время и колокольчик у будущего матча; счёта и раунда нет', () => {
   const html = row(match());
   assert.match(html, /<div class="when">\d\d:\d\d<button type="button" class="bell"/);
-  assert.match(html, /src="https:\/\/images\.fotmob\.com\/image_resources\/logo\/teamlogo\/1_small\.png"/);
+  assert.match(html, /src="https:\/\/a\.espncdn\.com\/i\/teamlogos\/soccer\/500\/1\.png"/);
   assert.match(html, /<span class="name">Фулхэм<\/span>/);
   assert.doesNotMatch(html, /class="score"|class="sets"|class="flags"|lg-tag/);
   assert.match(html, /class="stream find" href="https:\/\/vkvideo\.ru\/search\?q=/);
@@ -47,7 +47,7 @@ test('футбол, rowHtml: счёт и статусы FotMob как есть; 
   assert.doesNotMatch(live, /data-remind/, 'у начавшегося матча колокольчика нет');
   const done = row(match({ started: true, finished: true, reason: 'AET', home: team(1, 'Фулхэм', 2), away: team(2, 'МЮ', 3) }));
   assert.match(done, /<div class="when">AET<\/div>/);
-  assert.match(done, /<div class="team win">\s*<img[^>]*teamlogo\/2_small/);
+  assert.match(done, /<div class="team win">\s*<img[^>]*soccer\/500\/2\.png/);
   assert.match(row(match({ started: true, finished: true })), /<div class="when">FT<\/div>/, 'без причины — FT');
   assert.match(row(match({ cancelled: true })), /<div class="when">Canc\.<\/div>/);
   assert.match(row(match({ started: true })), /<div class="when live">LIVE<\/div>/);
@@ -63,9 +63,9 @@ test('футбол, rowHtml: без спойлеров вместо счёта �
   assert.match(fav, /class="star" data-fav="1" data-name="Фулхэм" aria-pressed="false"\s+title="В избранное — уведомлю о начале каждого матча команды"/);
 });
 
-test('футбол: шапка турнира с логотипом; в блоке «Сейчас в эфире» у матча — название турнира; всё экранируется', () => {
+test('футбол: шапка турнира и название в блоке «Сейчас в эфире» экранируются', () => {
   assert.equal(sectionHeadHtml({ lg, rows: [1, 2] }, footballView),
-    '<img loading="lazy" src="https://images.fotmob.com/image_resources/logo/leaguelogo/47.png" alt=""> Премьер-Лига <small>Англия</small><span class="count">2</span>');
+    'Премьер-Лига <small>Англия</small><span class="count">2</span>');
   assert.match(sectionHeadHtml({ live: true, rows: [1] }, footballView), /^Сейчас в эфире/);
   assert.match(row(match({ started: true }), view(), { showLeague: true }), /^<div class="lg-tag">Премьер-Лига<\/div>/);
   const evil = rowHtml({ key: 'm:1', m: match({ home: team('1"><script>', '<b>x</b>') }), lg: { id: '"><img>', name: '<i>', country: '' }, showLeague: true }, view());
